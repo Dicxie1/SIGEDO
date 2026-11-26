@@ -1,17 +1,18 @@
 using Asistencia.Data;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using QuestPDF.Fluent;
-using Asistencia.Models.ViewModels;
-using Asistencia.Models;
-using Microsoft.AspNetCore.Mvc.Rendering;
-using Asistencia.Models.DTOs;
-using QRCoder.Extensions;
-using Asistencia.Extensions;
-using Asistencia.Services;
+using Asistencia.Documents.Attendance.Models;
 using Asistencia.Documents.FullReport;
 using Asistencia.Documents.FullReport.Models;
-using Asistencia.Documents.Attendance.Models;
+using Asistencia.Extensions;
+using Asistencia.Models;
+using Asistencia.Models.DTOs;
+using Asistencia.Models.ViewModels;
+using Asistencia.Services;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
+using QRCoder.Extensions;
+using QuestPDF.Fluent;
+using System.Text;
 namespace Asistencia.Controllers;
 
 public class CourseController : Controller
@@ -20,12 +21,19 @@ public class CourseController : Controller
     private readonly AttendanceService _attendanceService;
     private readonly ReportTermService _progressService;
     private readonly SyllabusService _syllabusService;
-    public CourseController(ApplicationDbContext context, AttendanceService attendanceService, ReportTermService progressService, SyllabusService syllabusService)
+    private readonly ChatAiService _chatAiService;
+    public CourseController(ApplicationDbContext context, 
+        AttendanceService attendanceService, 
+        ReportTermService progressService, 
+        SyllabusService syllabusService,
+        ChatAiService chatAiService
+        )
     {
         _context = context;
         _attendanceService = attendanceService;
         _progressService = progressService;
         _syllabusService = syllabusService;
+        _chatAiService = chatAiService;
     }
     public IActionResult Index()
     {
@@ -986,7 +994,69 @@ public class CourseController : Controller
         byte[] pdfBytes = document.GeneratePdf();
         return File(pdfBytes, "application/pdf");
     }
+    [HttpPost("/Course/{courseid}/Chat")]
+    public async Task AiChatSendMessage(int courseid, [FromBody] ChatRequestDto chatRequest)
+    {
+        if (chatRequest == null || string.IsNullOrWhiteSpace(chatRequest.Message))
+        {
+            return;
+        }
+        Response.Headers.Append("Content-Type", "text/event-stream");
+        Response.Headers.Append("Cache-Control", "no-cache");
+        Response.Headers.Append("Connection", "keep-alive");
+        var bufferingFeature = HttpContext.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpResponseBodyFeature>();
+        if (bufferingFeature != null)
+        {
+            bufferingFeature.DisableBuffering();
+        }
 
-  
+        var responseStream = Response.Body;
+        try
+        {
+            // 2. Consumir el flujo asíncrono del servicio (codificado en Base64 para preservar espacios y saltos de línea Markdown)
+            await foreach (var chunk in _chatAiService.ResponseStreamAsync(courseid, chatRequest))
+            {
+                string base64Chunk = Convert.ToBase64String(Encoding.UTF8.GetBytes(chunk));
+                var bytes = Encoding.UTF8.GetBytes($"data: {base64Chunk}\n\n");
+                await responseStream.WriteAsync(bytes);
+                await responseStream.FlushAsync(); // Forzar el envío inmediato al cliente
+            }
+        }
+        catch (Exception ex)
+        {
+            // Enviar evento de error al cliente en caso de fallo
+            string base64Error = Convert.ToBase64String(Encoding.UTF8.GetBytes(ex.Message));
+            var errorBytes = Encoding.UTF8.GetBytes($"event: error\ndata: {base64Error}\n\n");
+            await responseStream.WriteAsync(errorBytes);
+            await responseStream.FlushAsync();
+        } 
+    }
+    [HttpPost("/Course/{courseid}/ClearChat")]
+    public async Task<IActionResult> ClearChat(int courseid)
+    {
+        await _chatAiService.ClearChatSessionAsync(courseid);
+        return Ok();
+    }
+    [HttpGet("/Course/{courseid}/ChatHistory")]
+    public async Task<IActionResult> GetChatHistory(int courseid)
+    {
+        var session = await _chatAiService.GetChatsSessionAsync(courseid);
+        if (session == null || session.Messages == null)
+        {
+            return Json(new List<object>());
+        }
+        var messages = session.Messages
+            .OrderBy(m => m.Timestamp)
+            .Select(m => new {
+                role = m.Role,
+                content = m.Content,
+                mode = m.Mode,
+                timestamp = m.Timestamp
+            })
+            .ToList();
+        return Json(messages);
+    }
+
+
 }
 

@@ -585,8 +585,36 @@ function limpiarSeleccion() {
     }
 
     document.addEventListener('DOMContentLoaded', function(){
+        
         // 1. Leer los parámetros de la URL
         const urlParams = new URLSearchParams(window.location.search);
+        const chatInput = document.getElementById("chatInput");
+        const modeAnalyze = document.getElementById("modeAnalyze");
+        const modeCreate = document.getElementById("modeCreate");
+        const suggestionsAnalyze = document.getElementById("suggestionsAnalyze");
+        const suggestionsCreate = document.getElementById("suggestionsCreate");
+        const courseId = "@Model.CourseId";
+
+
+        function toggleMode() {
+            if (modeAnalyze.checked) {
+                // Configurar para Análisis
+                chatInput.placeholder = "Consulte sobre alumnos, calificaciones o asistencia...";
+                suggestionsAnalyze.classList.remove("d-none");
+                suggestionsCreate.classList.add("d-none");
+            } else if (modeCreate.checked) {
+                // Configurar para Creación de Contenido
+                chatInput.placeholder = "Ej: Escribe un plan de clase sobre [Tema] o crea preguntas de evaluación...";
+                suggestionsCreate.classList.remove("d-none");
+                suggestionsAnalyze.classList.add("d-none");
+            }
+        }
+
+        modeAnalyze.addEventListener("change", toggleMode);
+        modeCreate.addEventListener("change", toggleMode);
+        
+        toggleMode();
+
         const tabId = urlParams.get('activeTab');
         if (tabId) {
             // Buscamos el botón del tab por su ID
@@ -684,6 +712,221 @@ function limpiarSeleccion() {
                 }
             }
         });
+        /* =========================================
+            CHAT AI
+        ============================================= */
+        const chatForm = document.getElementById("chatForm");
+        const btnSendChat = document.getElementById("btnSendChat");
+        const chatMessage = document.getElementById("chatMessage");
+        const btnClearChat = document.getElementById("btnClearChat");
+
+         // Mensaje inicial por defecto
+         const welcomeMessageHtml = `
+             <div class="d-flex align-self-start gap-2 max-w-75 welcome-bubble">
+                 <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm" style="width:35px; height:35px;">
+                     <i class="fas fa-robot"></i>
+                 </div>
+                 <div class="bg-white text-dark p-3 rounded-4 shadow-sm border border-light">
+                     <p class="mb-0 fw-semibold">Hola! Estimada/o Docente! ✋</p>
+                     <p class="mb-0 mt-1 small text-secondary">Soy su asistente inteligente. Puedo responder a preguntas sobre el curso <strong>@Model.CourseName</strong>.</p>
+                 </div>
+             </div>
+            `;
+        function scrollToBottom() {
+            chatMessage.scrollTop = chatMessage.scrollHeight;
+        }
+        const iachatTab = document.getElementById("iachat-tab");
+        if (iachatTab) {
+            iachatTab.addEventListener("shown.bs.tab", function () {
+                loadChatHistory();
+            });
+        }
+
+        async function loadChatHistory() {
+            try {
+                const response = await fetch(`/Course/${courseId}/ChatHistory`);
+                if (response.ok) {
+                    const messages = await response.json();
+                    // Reiniciar el contenedor de mensajes
+                    chatMessage.innerHTML = welcomeMessageHtml;
+
+                    messages.forEach(msg => {
+                    appendMessageBubble(msg.role, msg.content);
+                    });
+
+                    scrollToBottom();
+                }
+            } catch (error) {
+                console.error("Error cargando el historial de chat:", error);
+            }
+        }
+
+    function appendMessageBubble(role, content) {
+        const isUser = role.toLowerCase() === "user";
+        const bubbleWrapper = document.createElement("div");
+        bubbleWrapper.className = isUser
+            ? "d-flex align-self-end gap-2 max-w-75 flex-row-reverse ms-auto"
+            : "d-flex align-self-start gap-2 max-w-75";
+
+        const iconHtml = isUser
+            ? `<div class="bg-secondary text-white rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm" style="width:35px; height:35px;"><i class="fas fa-user"></i></div>`
+            : `<div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm" style="width:35px; height:35px;"><i class="fas fa-robot"></i></div>`;
+
+        // Renderizar Markdown con la biblioteca 'marked' (que ya está disponible en _Layout)
+        const renderedContent = isUser ? escapeHtml(content) : marked.parse(content);
+        const bubbleBg = isUser ? "bg-primary text-white" : "bg-white text-dark border border-light";
+
+        bubbleWrapper.innerHTML = `
+            ${iconHtml}
+            <div class="${bubbleBg} p-3 rounded-4 shadow-sm" style="word-break: break-word;">
+            <div class="mb-0">${renderedContent}</div>
+            </div>
+        `;
+        chatMessage.appendChild(bubbleWrapper);
+    }
+    
+    function escapeHtml(text) {
+        return text
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+     // Selección de sugerencias
+     document.addEventListener("click", function (e) {
+        const suggestionBtn = e.target.closest(".chat-suggestion");
+        if (suggestionBtn) {
+            const text = suggestionBtn.textContent.trim();
+            chatInput.value = text;
+            chatForm.dispatchEvent(new Event("submit"));
+         }
+     });
+    chatForm.addEventListener("submit", async function (e) {
+    e.preventDefault();
+    const text = chatInput.value.trim();
+    if (!text) return;
+
+    const currentMode = modeAnalyze.checked ? "Analyze" : "Create";
+
+    // Mostrar el mensaje del docente en pantalla
+    appendMessageBubble("user", text);
+    chatInput.value = "";
+    chatInput.disabled = true;
+    btnSendChat.disabled = true;
+    scrollToBottom();
+
+    // Preparar burbuja de carga para la respuesta de la IA
+    const aiBubbleWrapper = document.createElement("div");
+    aiBubbleWrapper.className = "d-flex align-self-start gap-2 max-w-75";
+    aiBubbleWrapper.innerHTML = `
+    <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm" style="width:35px; height:35px;">
+    <i class="fas fa-robot"></i>
+    </div>
+    <div class="bg-white text-dark p-3 rounded-4 shadow-sm border border-light" style="word-break: break-word;">
+    <div class="ai-content-body"><span class="spinner-border spinner-border-sm text-secondary" role="status"></span> <small class="text-muted">Pensando...</small></div>
+    </div>
+    `;
+    chatMessage.appendChild(aiBubbleWrapper);
+    scrollToBottom();
+
+    const aiBody = aiBubbleWrapper.querySelector(".ai-content-body");
+
+    try {
+    const response = await fetch(`/Course/${courseId}/Chat`, {
+    method: "POST",
+    headers: {
+    "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+    Message: text,
+    Mode: currentMode
+    })
+    });
+
+    if (!response.ok) throw new Error("Error en la conexión con el servidor.");
+
+    // Procesar el flujo SSE
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let accumulatedResponse = "";
+    let buffer = "";
+
+    function decodeBase64Utf8(base64Str) {
+        try {
+            const binaryString = atob(base64Str);
+            const bytes = new Uint8Array(binaryString.length);
+            for (let i = 0; i < binaryString.length; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return new TextDecoder("utf-8").decode(bytes);
+        } catch (e) {
+            return base64Str;
+        }
+    }
+
+    while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+
+    buffer = lines.pop(); // Queda el residuo incompleto en el buffer
+
+    for (const line of lines) {
+    const cleanLine = line.trim();
+    if (cleanLine.startsWith("data: ")) {
+    const chunk = decodeBase64Utf8(cleanLine.slice(6));
+    accumulatedResponse += chunk;
+    aiBody.innerHTML = marked.parse(accumulatedResponse);
+    scrollToBottom();
+    } else if (cleanLine.startsWith("event: error")) {
+    aiBody.innerHTML = `<span class="text-danger"><i class="fas fa-exclamation-triangle"></i> Error al generar la respuesta.</span>`;
+    }
+    }
+    }
+
+    // Procesar remanente si existiera
+    if (buffer.trim().startsWith("data: ")) {
+    accumulatedResponse += decodeBase64Utf8(buffer.trim().slice(6));
+    aiBody.innerHTML = marked.parse(accumulatedResponse);
+    scrollToBottom();
+    }
+
+    } catch (error) {
+    console.error("Error en streaming:", error);
+    aiBody.innerHTML = `<span class="text-danger"><i class="fas fa-exclamation-triangle"></i> Ocurrió un error al obtener la respuesta de la IA.</span>`;
+    } finally {
+    chatInput.disabled = false;
+    btnSendChat.disabled = false;
+    chatInput.focus();
+    }
+    });
+
+    // Limpiar historial de chat
+    btnClearChat.addEventListener("click", async function () {
+    if (confirm("¿Está seguro de que desea limpiar la conversación? Esta acción no se puede deshacer.")) {
+    try {
+    const response = await fetch(`/Course/${courseId}/ClearChat`, {
+    method: "POST"
+    });
+    if (response.ok) {
+    chatMessage.innerHTML = welcomeMessageHtml;
+    } else {
+    alert("No se pudo limpiar la conversación.");
+    }
+    } catch (error) {
+    console.error("Error limpiando el chat:", error);
+    }
+    }
+    });
+
+
+
+
+
+
     });
     /**
      * Funcion que permite cambiar entre pestañas
@@ -860,7 +1103,7 @@ function hideToolbar(textarea) {
         }
     });
     // 4. ELIMINAR FILA
-        function removeRow(btn, id) {
+    function removeRow(btn, id) {
             const row = btn.closest('tr');
             
             // Si tiene ID > 0, borrar de la BD inmediatamente
@@ -1130,9 +1373,9 @@ function clearPreview(){
             });
             console.log(items);
             Swal.fire({title: 'aviso', html: `Datos a guardar ${items.length} columnas ${items.toString()}`, showDenyButton: true,
-  showCancelButton: true,
-  confirmButtonText: 'Yes',
-  denyButtonText: 'No',}).then((result)=>{
+                showCancelButton: true,
+                confirmButtonText: 'Yes',
+                denyButtonText: 'No',}).then((result)=>{
                 // Enviar al servidor
                 if(result.isConfirmed){
                     $.ajax({
