@@ -1,12 +1,17 @@
 @model Asistencia.Models.ViewModels.CourseDetailsViewModel
 @if(Model != null && Model.EnrolledStudents.Count > 0)
 {
-    <div class="row d-flex justify-content-between align-items-center  mt-1 mb-4">
-        <div class="col-md-6 d-none d-md-block">
+    <div class="row d-flex justify-content-between align-items-center mt-1 mb-4">
+        <div class="col-md-5 d-none d-md-block">
             <p class="text-muted mb-0">Asignatura: <strong>@Model.CourseCode - @Model.CourseName</strong></p>
         </div>
-        <div class="col-md-6 text-end">
-            <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#enrollModal" > <i class="fas fa-user-plus" ></i> Matricular</button>
+        <div class="col-md-7 d-flex justify-content-md-end align-items-center gap-2 flex-wrap">
+            <select id="enrollmentStatusFilter" class="form-select form-select-sm w-auto">
+                <option value="all">Todos los estados</option>
+                <option value="Active">Solo Activos</option>
+                <option value="inactive">Retirados / Inactivos</option>
+            </select>
+            <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#enrollModal"><i class="fas fa-user-plus"></i> Matricular</button>
             <span class="badge bg-info text-dark fs-6" id="enrolleds">
                 @(Model.EnrolledStudents.Count > 1 ? $"{Model.EnrolledStudents.Count} Estudiantes" : $"{Model.EnrolledStudents.Count} Estudiante")
             </span>
@@ -23,12 +28,61 @@
                             <th>@Html.DisplayNameFor(m => m.EnrolledStudents.FirstOrDefault().Cellphone)</th>
                             <th>@Html.DisplayNameFor(m => m.EnrolledStudents.FirstOrDefault().Sexo)</th>
                             <th>@Html.DisplayNameFor(m => m.EnrolledStudents.FirstOrDefault().Ethnic)</th>
+                            <th>Estado / Matrícula</th>
+                            <th>Acciones</th>
                         </tr>
                     </thead>
                     <tbody id="studentsRegister" data-idcourse="@Model.CourseId">
                        @await Html.PartialAsync("_EnrolledStudentRows")
                     </tbody>
                 </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Gestionar Matrícula -->
+    <div class="modal fade" id="modalManageEnrollment" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-light">
+                    <h5 class="modal-title fw-bold">
+                        <i class="fas fa-sliders text-primary me-2"></i>Gestionar Matrícula
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="manageEnrollmentId" />
+                    <input type="hidden" id="manageCourseId" />
+                    <div class="mb-3">
+                        <label class="form-label text-muted small mb-0">Estudiante</label>
+                        <div class="fw-bold" id="manageStudentLabel">-</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="manageEnrollmentStatus">Estado de matrícula</label>
+                        <select id="manageEnrollmentStatus" class="form-select">
+                            <option value="1">Activo</option>
+                            <option value="2">Retirado</option>
+                            <option value="3">Abandono</option>
+                            <option value="4">Cancelado</option>
+                            <option value="5">Completado</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="manageEnrollmentDate">Fecha de matrícula</label>
+                        <input type="date" id="manageEnrollmentDate" class="form-control" required />
+                    </div>
+                    <div class="mb-3 d-none" id="manageWithdrawGroup">
+                        <label class="form-label fw-semibold" for="manageWithdrawDate">Fecha de retiro / abandono</label>
+                        <input type="date" id="manageWithdrawDate" class="form-control" />
+                        <div class="form-text">Esta fecha determina si el estudiante cuenta en la matrícula inicial o final de cada corte.</div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" id="btnSaveEnrollmentManage" class="btn btn-primary">
+                        <i class="fas fa-save me-1"></i> Guardar cambios
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -208,7 +262,10 @@
                 </div>
 
             </div>
-            <div class="modal-footer bg-light">
+            <div class="modal-footer bg-light d-flex justify-content-between">
+                <a id="btnEditStudentProfileModal" href="#" class="btn btn-outline-primary">
+                    <i class="fas fa-user-pen me-1"></i> Editar ficha personal
+                </a>
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar Historial</button>
             </div>
         </div>
@@ -235,58 +292,89 @@
 
     const tbody = document.getElementById('studentsRegister');
     const enrolleds = document.getElementById('enrolleds');
-    tbody.addEventListener('click', function (event) {
+    const statusFilter = document.getElementById('enrollmentStatusFilter');
 
-        const btn = event.target.closest('.btn-delete');
-        if (!btn) return; // clic fuera del botón
-
-        const studentId = btn.dataset.student;
-        const studentName = btn.dataset.name;
-        const courseId = btn.dataset.code;
-
-        Swal.fire({
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonText: 'Sí, eliminar',
-            cancelButtonText: 'Cancelar',
-            html: `
-                ¿Desea eliminar al estudiante <strong>${studentId} - ${studentName}</strong>
-                del curso <strong>${courseId} - @Model!.CourseName</strong>?
-            `
-        }).then(result => {
-
-            if (!result.isConfirmed) return;
-            const formData = new FormData();
-            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
-
-            formData.append('StudentId', studentId);
-            formData.append('IdCourse', courseId);
-            formData.append('__RequestVerificationToken', token);
-
-            fetch(`/Course/Delete/${studentId}`, {
-                method: 'POST',
-                body: formData
-            })
-            .then(r => r.json())
-            .then(res => {
-                if (res.success) {
-                    Swal.fire({
-                        icon: 'success',
-                        text: `Se eliminó correctamente a ${studentName}`
-                    });
-                    btn.closest('tr').remove();
-                    enrolleds.textContent = tbody.childElementCount > 1 ? `${tbody.childElementCount} estudiantes` : `${tbody.childElementCount} estudiante`;
+    if (statusFilter && tbody) {
+        statusFilter.addEventListener('change', function () {
+            const filter = this.value;
+            tbody.querySelectorAll('tr').forEach(row => {
+                const st = row.dataset.status;
+                if (filter === 'all') {
+                    row.classList.remove('d-none');
+                } else if (filter === 'Active') {
+                    row.classList.toggle('d-none', st !== 'Active');
                 } else {
-                    Swal.fire({
-                        icon: 'error',
-                        text: res.message || 'No se pudo eliminar'
-                    });
+                    row.classList.toggle('d-none', st === 'Active');
                 }
             });
         });
-    });
+    }
+
+    if (tbody) {
+        tbody.addEventListener('click', function (event) {
+
+            const btn = event.target.closest('.btn-delete');
+            if (!btn) return; // clic fuera del botón
+
+            const studentId = btn.dataset.student;
+            const enrollmentId = btn.dataset.enrollment;
+            const studentName = btn.dataset.name;
+            const courseId = btn.dataset.code;
+
+            Swal.fire({
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Sí, eliminar',
+                cancelButtonText: 'Cancelar',
+                html: `
+                    ¿Desea eliminar permanentemente al estudiante <strong>${studentId} - ${studentName}</strong>
+                    del curso <strong>${courseId} - @Model!.CourseName</strong>?
+                    <br><small class="text-muted">Si solo se retiró del curso, usa "Gestionar matrícula" para conservar su historial.</small>
+                `
+            }).then(result => {
+
+                if (!result.isConfirmed) return;
+                const formData = new FormData();
+                const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+
+                formData.append('StudentId', studentId);
+                if (enrollmentId) formData.append('EnrollmentId', enrollmentId);
+                formData.append('IdCourse', courseId);
+                formData.append('__RequestVerificationToken', token);
+
+                fetch(`/Course/Delete/${encodeURIComponent(studentId)}`, {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(r => r.json())
+                .then(res => {
+                    if (res.success) {
+                        Swal.fire({
+                            icon: 'success',
+                            text: `Se eliminó correctamente a ${studentName}`,
+                            timer: 1400,
+                            showConfirmButton: false
+                        }).then(() => {
+                            const url = new URL(window.location.href);
+                            url.searchParams.set('activeTab', 'enrolledstudents-tab');
+                            window.location.href = url.toString();
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            text: res.message || 'No se pudo eliminar'
+                        });
+                    }
+                });
+            });
+        });
+    }
 });
   async function preparedStudentInfoModal(data){
+      const editProfileBtn = document.getElementById('btnEditStudentProfileModal');
+      if (editProfileBtn && data.studentId) {
+          editProfileBtn.href = `/Students/Edit/${encodeURIComponent(data.studentId)}`;
+      }
       console.log(data);
       const inputStudentId = document.getElementById('txtStudentId');
       const inputCareerName = document.getElementById('txtCourse');

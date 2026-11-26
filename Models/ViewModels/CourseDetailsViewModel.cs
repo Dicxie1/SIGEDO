@@ -50,6 +50,8 @@ public class EnrolledStudentDto
     public Sex Sexo {get; set;} = Sex.Femenino;
     public EthnicGroup Ethnic {get; set;} = EthnicGroup.Mestizo;
     public EnrollmentStatus Status {get; set;}
+    public DateTime EnrollmentDate {get; set;}
+    public DateTime? WithdrawDate {get; set;}
 }
 public class AttendanceHistoryDto
 {

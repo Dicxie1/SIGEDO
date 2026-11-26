@@ -98,6 +98,7 @@ function quitarEstudiante(e,id) {
             return;
         }
         const courseId = $('input[name="CourseId"]').val();
+        const enrollDateVal = document.getElementById('enrollDate')?.value;
         const studentsCode = Array.from( selectedStudents.keys() );
         $.ajax({
             url: '/Course/EnrollStudents',
@@ -108,7 +109,8 @@ function quitarEstudiante(e,id) {
             },
             data: JSON.stringify({
                 CourseId: parseInt(courseId),
-                Students: studentsCode
+                Students: studentsCode,
+                EnrollmentDate: enrollDateVal || null
             }),
             success: function (res) {
                 // ⚠ TODOS duplicados
@@ -118,9 +120,8 @@ function quitarEstudiante(e,id) {
                         text: res.message
                     }).then(()=>{
                         limpiarSeleccion();
-                        recargarTablaMatriculados();
-                        
                     });
+                    return;
                 }
                 // ✅ éxito (total o parcial)
                 if (res.success) {
@@ -128,18 +129,21 @@ function quitarEstudiante(e,id) {
                     if(res.duplicados && res.duplicados.length > 0) {
                         mensaje += '\n\nYa estaban matriculados:\n' + res.duplicados.join(', ');
                     }
+                    const modalEl = document.getElementById('enrollModal');
+                    const modal = bootstrap.Modal.getInstance(modalEl);
+                    if (modal) modal.hide();
+
                     Swal.fire({
                         icon: 'success',
-                        text: mensaje
+                        text: mensaje,
+                        timer: 1500,
+                        showConfirmButton: false
                     }).then(()=>{
                         limpiarSeleccion();
-                        recargarTablaMatriculados();
-                        // cerrar modal solo en éxito
-                        const modal = bootstrap.Modal.getInstance(
-                            document.getElementById('enrollModal')
-                        );   
+                        const url = new URL(window.location.href);
+                        url.searchParams.set('activeTab', 'enrolledstudents-tab');
+                        window.location.href = url.toString();
                     });
-                    actualizarContador();
                     return;
                 }
                 // ❌ cualquier otro error
@@ -159,8 +163,10 @@ function limpiarSeleccion() {
         $('#searchStudent').val(null).trigger('change');
     } 
     function recargarTablaMatriculados() {
-        const courseId = $('#studentsRegister').data('idcourse');
-        $('#studentsRegister').load(
+        const tbody = $('#studentsRegister');
+        if (!tbody.length) return;
+        const courseId = tbody.data('idcourse');
+        tbody.load(
             `/Course/EnrolledStudentsRows?courseId=${courseId}`, function(){
                 actualizarContador();
             }
@@ -168,13 +174,99 @@ function limpiarSeleccion() {
     }
     function actualizarContador() {
         const tbody = document.getElementById('studentsRegister');
-        const total = tbody.querySelectorAll('tr').length;
         const enrolleds = document.getElementById('enrolleds');
+        if (!tbody || !enrolleds) return;
+        const total = tbody.querySelectorAll('tr').length;
         enrolleds.textContent = 
             total === 1
                 ? `${total} estudiante`
                 : `${total} estudiantes`;
     }
+
+    function toggleWithdrawField() {
+        const statusVal = document.getElementById('manageEnrollmentStatus')?.value;
+        const withdrawGroup = document.getElementById('manageWithdrawGroup');
+        const withdrawInput = document.getElementById('manageWithdrawDate');
+        if (!withdrawGroup) return;
+
+        const isWithdrawn = statusVal === '2' || statusVal === '3';
+        withdrawGroup.classList.toggle('d-none', !isWithdrawn);
+        if (isWithdrawn && withdrawInput && !withdrawInput.value) {
+            withdrawInput.value = new Date().toISOString().split('T')[0];
+        }
+    }
+
+    function openManageEnrollmentModal(data) {
+        document.getElementById('manageEnrollmentId').value = data.enrollmentId;
+        document.getElementById('manageCourseId').value = data.courseId;
+        document.getElementById('manageStudentLabel').innerText = `${data.studentId} - ${data.studentName}`;
+        document.getElementById('manageEnrollmentStatus').value = data.status;
+        document.getElementById('manageEnrollmentDate').value = data.enrollmentDate || '';
+        document.getElementById('manageWithdrawDate').value = data.withdrawDate || '';
+        toggleWithdrawField();
+
+        const modalEl = document.getElementById('modalManageEnrollment');
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+
+    document.getElementById('manageEnrollmentStatus')?.addEventListener('change', toggleWithdrawField);
+
+    document.getElementById('btnSaveEnrollmentManage')?.addEventListener('click', async function () {
+        const btn = this;
+        const enrollmentId = parseInt(document.getElementById('manageEnrollmentId').value);
+        const courseId = parseInt(document.getElementById('manageCourseId').value);
+        const status = parseInt(document.getElementById('manageEnrollmentStatus').value);
+        const enrollmentDate = document.getElementById('manageEnrollmentDate').value;
+        const withdrawDate = document.getElementById('manageWithdrawDate').value;
+
+        if (!enrollmentDate) {
+            Swal.fire('Campo requerido', 'Debes seleccionar la fecha de matrícula.', 'warning');
+            return;
+        }
+
+        const payload = {
+            EnrollmentId: enrollmentId,
+            CourseId: courseId,
+            Status: status,
+            EnrollmentDate: enrollmentDate,
+            WithdrawDate: (status === 2 || status === 3) && withdrawDate ? withdrawDate : null
+        };
+
+        const originalHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Guardando...';
+
+        try {
+            const response = await fetch('/Course/UpdateEnrollment', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const res = await response.json();
+            if (!response.ok || !res.success) {
+                throw new Error(res.message || 'No se pudo actualizar la matrícula.');
+            }
+
+            const modalEl = document.getElementById('modalManageEnrollment');
+            bootstrap.Modal.getInstance(modalEl)?.hide();
+
+            Swal.fire({
+                icon: 'success',
+                text: res.message,
+                timer: 1400,
+                showConfirmButton: false
+            }).then(() => {
+                const url = new URL(window.location.href);
+                url.searchParams.set('activeTab', 'enrolledstudents-tab');
+                window.location.href = url.toString();
+            });
+        } catch (err) {
+            Swal.fire('Error', err.message, 'error');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+        }
+    });
     function getSessionHours(){
         const val = document.getElementById('sessionHours').value;
         return parseFloat(val) || 5;

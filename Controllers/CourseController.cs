@@ -22,11 +22,13 @@ public class CourseController : Controller
     private readonly ReportTermService _progressService;
     private readonly SyllabusService _syllabusService;
     private readonly ChatAiService _chatAiService;
+    private readonly EnrollmentService _enrollmentService;
     public CourseController(ApplicationDbContext context, 
         AttendanceService attendanceService, 
         ReportTermService progressService, 
         SyllabusService syllabusService,
-        ChatAiService chatAiService
+        ChatAiService chatAiService,
+        EnrollmentService enrollmentService
         )
     {
         _context = context;
@@ -34,6 +36,7 @@ public class CourseController : Controller
         _progressService = progressService;
         _syllabusService = syllabusService;
         _chatAiService = chatAiService;
+        _enrollmentService = enrollmentService;
     }
     public IActionResult Index()
     {
@@ -88,8 +91,10 @@ public class CourseController : Controller
         if(course == null) {return View("CourseNotFound");}
         //lista de estudiantes matriculado
         var enrolledStudents = _context.Enrollments
-            .Include(e => e.Student).
-            Where(e => e.IdCourse == courseId)
+            .Include(e => e.Student)
+            .Where(e => e.IdCourse == courseId)
+            .OrderBy(e => e.Status)
+            .ThenBy(e => e.Student!.LastName)
             .Select( e => new EnrolledStudentDto
             {
                 EnrollmentId = e.EnrollmentId,
@@ -100,6 +105,9 @@ public class CourseController : Controller
                 Cellphone = e.Student!.Cellphone!,
                 Sexo = e.Student!.Sexo ,
                 Ethnic = e.Student!.Ethnic! ,
+                Status = e.Status,
+                EnrollmentDate = e.EnrollmentDate,
+                WithdrawDate = e.WithdrawDate
             });
         //Cantidad de estudiantes del sexo Masculino
         int male = enrolledStudents.Count(m => m.Sexo == Sex.Masculino);
@@ -390,29 +398,40 @@ public class CourseController : Controller
         }
     }
     [HttpPost]
-    public async Task<JsonResult> Delete(string StudentId, int IdCourse)
+    public async Task<JsonResult> Delete(string? StudentId, int IdCourse, int? EnrollmentId = null)
     {
-        if(StudentId== null) return Json(new {success= true, message= "Codigo incorrecto o vacio"});
-        if (ModelState.IsValid)
+        if (string.IsNullOrWhiteSpace(StudentId) && !EnrollmentId.HasValue)
+            return Json(new { success = false, message = "Código incorrecto o vacío" });
+
+        var studentEnrollment = await _context.Enrollments
+            .FirstOrDefaultAsync(s => s.IdCourse == IdCourse &&
+                (EnrollmentId.HasValue ? s.EnrollmentId == EnrollmentId.Value : s.StudentId == StudentId));
+
+        if (studentEnrollment == null)
+            return Json(new { success = false, message = "La matrícula no existe o ya fue eliminada" });
+
+        try
         {
-            Enrollment studentEnrollment = await _context.Enrollments
-                .Where(s => s.StudentId == StudentId && s.IdCourse == IdCourse).FirstAsync();
-            if(studentEnrollment == null) return Json( new{success= false, message = "El no Existe o fue eliminado"});
-            try
-            {
-                _context.Enrollments.Remove(studentEnrollment);
+            _context.Enrollments.Remove(studentEnrollment);
             await _context.SaveChangesAsync();
-            return Json( new{success = true, message= "se ha elimado correctamente"});
-            }catch(Exception ex)
-            {
-                return Json(new {success = false, message= ex.ToString()});
-            }
+            return Json(new { success = true, message = "Se ha eliminado correctamente" });
         }
-        else
+        catch (Exception ex)
         {
-            return Json(new {success= false, message ="erro al Eliminar"});
+            return Json(new { success = false, message = ex.Message });
+        }
+    }
+
+    [HttpPost("/Course/UpdateEnrollment")]
+    public async Task<JsonResult> UpdateEnrollment([FromBody] UpdateEnrollmentDto model)
+    {
+        if (!ModelState.IsValid)
+        {
+            return Json(new { success = false, message = "Datos de matrícula inválidos." });
         }
 
+        var result = await _enrollmentService.UpdateEnrollmentAsync(model);
+        return Json(new { success = result.Success, message = result.Message });
     }
     [HttpGet("/Course/{idcourse}/ActivityScore")]
     public async Task<IActionResult> ActivityScore(int idcourse)
@@ -457,7 +476,7 @@ public class CourseController : Controller
                 {
                     IdCourse = model.CourseId,
                     StudentId = studentCode,
-                    EnrollmentDate = DateTime.Now
+                    EnrollmentDate = model.EnrollmentDate ?? DateTime.Now
                 };
                 _context.Enrollments.Add(enrollment);
                 nuevos.Add(studentCode);
@@ -473,7 +492,7 @@ public class CourseController : Controller
         if(duplicados.Any())
         {
             return Json(new { success = true, 
-            message = $"Se Matricularon ${nuevos.Count} estudiantes. duplicados ${duplicados.Count}", duplicados});
+            message = $"Se matricularon {nuevos.Count} estudiantes. Duplicados: {duplicados.Count}", duplicados});
         }
         
         return Json(new { success = true, message = "Estudiantes matriculados con éxito"});
@@ -487,23 +506,29 @@ public class CourseController : Controller
             .Include(c => c.Enrollments)
                 .ThenInclude(st => st.Student)
                 .FirstOrDefaultAsync( m=> m.IdCourse == courseId);
-        var subject = await _context.Subjects
-            .FindAsync(course!.SubjectId);
-        ViewBag.CourseId = courseId;
         if(course == null) {return View("CourseNotFound");}
+        var subject = await _context.Subjects
+            .FindAsync(course.SubjectId);
+        ViewBag.CourseId = courseId;
 
         var enrolledStudents = _context.Enrollments
-            .Include(e => e.Student).
-            Where(e => e.IdCourse == courseId && e.Status ==EnrollmentStatus.Active)
+            .Include(e => e.Student)
+            .Where(e => e.IdCourse == courseId)
+            .OrderBy(e => e.Status)
+            .ThenBy(e => e.Student!.LastName)
             .Select( e => new EnrolledStudentDto
             {
                 EnrollmentId = e.EnrollmentId,
                 StudentId = e.StudentId!,
+                StudentInitials = Utils.GetInitials(e.Student!.Name ?? "N", e.Student!.LastName ?? "N"),
                 FullName = e.Student!.Name + " " + e.Student!.LastName,
                 Email = e.Student!.Email!,
                 Cellphone = e.Student!.Cellphone!,
                 Sexo = e.Student!.Sexo,
-                Ethnic = e.Student!.Ethnic! ,
+                Ethnic = e.Student!.Ethnic!,
+                Status = e.Status,
+                EnrollmentDate = e.EnrollmentDate,
+                WithdrawDate = e.WithdrawDate
             });
 
         var viewModel = new CourseDetailsViewModel
