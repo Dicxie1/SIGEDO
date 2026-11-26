@@ -24,9 +24,9 @@ namespace Asistencia.Documents.ProgrammaticProgress
                     {
                         col.Item().Element(ComposeCourseInfo);
                         col.Item().Element(ComposeStatisticsTable);
+                        col.Item().Element(ComposeDescriptoTable);
                     });
                 });
-
         }
         void HeaderContainer(IContainer container)
         {
@@ -89,7 +89,7 @@ namespace Asistencia.Documents.ProgrammaticProgress
                         table.Cell().Text($"{_model.CarrerName}");
 
                         table.Cell().Text("Asignatura:").Bold();
-                        table.Cell().Text(_model.CourseName ?? "Introducción a la Computación");
+                        table.Cell().Text(_model.CourseName ?? "N/A");
 
                         // Fila 2
                         table.Cell().Text("Año Académico:").Bold();
@@ -361,8 +361,77 @@ namespace Asistencia.Documents.ProgrammaticProgress
                 .Border(1)
                 .BorderColor(Colors.Grey.Lighten2)
                 .Padding(5);
+        } 
+        private void ComposeDescriptoTable(IContainer container)
+        {
+            container.PaddingTop(20).Table(table =>
+            {
+                table.ColumnsDefinition(col =>
+                {
+                    col.RelativeColumn();
+                    col.ConstantColumn(90);
+                    col.RelativeColumn();
+                    col.RelativeColumn();
+                    col.RelativeColumn();
+                    col.RelativeColumn();
+                });
+                table.Header(table =>
+                {
+                    table.Cell().Background(UraccanColors.Primary)
+                        .Border(1)
+                        .BorderColor(Colors.White)
+                        .Padding(3).Text("Unidad y contenido").FontColor(Colors.White).Bold().FontSize(8);
+                    table.Cell().Background(UraccanColors.Primary)
+                        .Border(1)
+                        .BorderColor(Colors.White)
+                        .Padding(3).Text("Nivel de cumplimiento").FontColor(Colors.White).Bold().FontSize(8);
+                    table.Cell().Background(UraccanColors.Primary)
+                        .Border(1)
+                        .BorderColor(Colors.White)
+                        .Padding(3).Text("Logros").FontColor(Colors.White).Bold().FontSize(8);
+                    table.Cell().Background(UraccanColors.Primary)
+                        .Border(1)
+                        .BorderColor(Colors.White)
+                        .Padding(3).Text("Limitantes").FontColor(Colors.White).Bold().FontSize(8);
+                    table.Cell().Background(UraccanColors.Primary)
+                        .Border(1)
+                        .BorderColor(Colors.White)
+                        .Padding(3).Text("Sugerencias").FontColor(Colors.White).Bold().FontSize(8);
+                    table.Cell().Background(UraccanColors.Primary)
+                        .Border(1)
+                        .BorderColor(Colors.White)
+                        .Padding(3).Text("Observaciones").FontColor(Colors.White).Bold().FontSize(8);
+                });
+
+                bool hasContent = _model.HasSavedReport ||
+                    !string.IsNullOrWhiteSpace(_model.DevelopedContents) ||
+                    !string.IsNullOrWhiteSpace(_model.Achievements) ||
+                    !string.IsNullOrWhiteSpace(_model.Limitations) ||
+                    !string.IsNullOrWhiteSpace(_model.Suggestions) ||
+                    !string.IsNullOrWhiteSpace(_model.MethodologicalAdjustments);
+
+                if (!hasContent)
+                {
+                    table.Cell().ColumnSpan(6).Background(Color.FromHex("#FAFAFA")).Padding(6)
+                        .Text("Sin contenidos ni observaciones registradas para este corte.").Italic().AlignCenter();
+                }
+                else
+                {
+                    string cumplimiento = $"{_model.OverallProgress:0.#}%";
+                    if (_model.TheoreticalHours > 0 || _model.PracticalHours > 0)
+                    {
+                        cumplimiento += $"\n(T: {_model.TheoreticalHours}h / P: {_model.PracticalHours}h)";
+                    }
+
+                    table.Cell().Element(CellStyle).Text(_model.DevelopedContents ?? "N/A").FontSize(8);
+                    table.Cell().Element(CellStyle).AlignCenter().Text(cumplimiento).Bold().FontSize(8);
+                    table.Cell().Element(CellStyle).Text(_model.Achievements ?? "N/A").FontSize(8);
+                    table.Cell().Element(CellStyle).Text(_model.Limitations ?? "N/A").FontSize(8);
+                    table.Cell().Element(CellStyle).Text(_model.Suggestions ?? "N/A").FontSize(8);
+                    table.Cell().Element(CellStyle).Text(_model.MethodologicalAdjustments ?? "N/A").FontSize(8);
+                }
+            });
         }
-        
-}
+    }
 
 }

@@ -1,0 +1,47 @@
+﻿@model Asistencia.Models.ViewModels.ReflectionCardViewModel
+
+<div class="card border mb-4">
+    <div class="card-header bg-white">
+        <div class="d-flex justify-content-between">
+            <strong>
+                <i class="@Model.Icon text-@Model.Color me-2"></i>
+                @Model.Title
+            </strong>
+            <div class="d-flex gap-1">
+                <div class="btn-group dropdown ms-3">
+                    <button class="btn btn-sm btn-outline-primary btn-generate-ai ms-3"
+                        type="button"
+                        data-property="@Model.PropertyName"
+                        data-action="generate-all"
+                        title="Generar todo con IA">
+                        <i class="fas fa-wand-magic-sparkles"></i>
+                    </button>
+                    <button class="btn btn-sm btn-outline-primary dropdown-toggle dropdown-toggle-split" type="button" id="dropDown-@Model.PropertyName" data-bs-toggle="dropdown" aria-expanded="false">
+                        
+                    </button>
+                    <ul class="dropdown-menu" aria-labelledby="dropDown-@Model.PropertyName">
+                        <li><a class="dropdown-item btn-ai-action" href="#" data-property="@Model.PropertyName" data-action="generate-all">Generar</a></li>
+                        <li><a class="dropdown-item btn-ai-action" href="#" data-property="@Model.PropertyName" data-action="refine-field">Mejorar Redación</a></li>
+                    </ul>
+                </div>
+                <button class="btn btn-sm btn-outline-secondary btn-enable" type="button">
+                    <i class="fas fa-pen"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-success btn-expand-editor"
+                        type="button"
+                        data-title="@Model.Title">
+                    <i class="fas fa-expand"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+    <div class="card-body">
+        <textarea rows="5"
+            id="target-@Model.PropertyName"
+            name="@Model.PropertyName"
+            class="form-control reflection-editor"
+            placeholder="@Model.Placeholder"
+            data-title="@Model.Title"
+            @(string.IsNullOrWhiteSpace(Model.Value) ? "disabled" : null)>@Model.Value</textarea>
+    </div>
+</div>

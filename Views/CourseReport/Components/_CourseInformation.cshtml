@@ -1,0 +1,68 @@
+﻿@model Asistencia.Models.ViewModels.ProgrammaticProgressViewModel
+
+<div class="card border-0 shadow-sm mb-2">
+    <div class="card-body p-4 pb-1">
+        <div class="row align-items-center">
+            <!-- Información principal -->
+            <div class="col-lg-8">
+                <div class="d-flex align-items-center">
+                    <div class="course-icon me-3">
+                        <i class="fas fa-book-open"></i>
+                    </div>
+                    <div>
+                        <h3 class="fw-bold mb-1">
+                            @Model.CourseName
+                        </h3>
+                        <div class="text-muted">
+                            @Model.CarrerName
+                            <span class="mx-2">•</span>
+                            @Model.AcademicYear
+                            @if (!string.IsNullOrWhiteSpace(Model.Shift))
+                            {
+                                <span class="mx-2">•</span>
+                                @Model.Shift
+                            }
+                            <span class="mx-2">•</span>
+                            @Model.semester Semestre
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- Estado -->
+            <div class="col-lg-4 text-lg-end mt-3 mt-lg-0 d-flex gap-2 align-items-center justify-content-lg-end">
+                <div class="d-flex align-items-center">
+                    <label class="me-2 small fw-bold" for="termId">Corte:</label>
+                    <select name="termId" id="termId" class="form-select form-select-sm">
+                        @foreach (var term in ViewBag.Terms)
+                        {
+                            if (term.TermId == Model.TermId)
+                            {
+                                <option value="@term.TermId" selected>@term.Name</option>
+                            }
+                            else
+                            {
+                                <option value="@term.TermId">@term.Name</option>
+                            }
+                        }
+                    </select>
+                </div>
+                @{
+                    string statusLabel = Model.Status switch
+                    {
+                        Asistencia.Models.ProgressStatus.Completed => "Completado",
+                        Asistencia.Models.ProgressStatus.Approved => "Aprobado",
+                        _ => "En edición"
+                    };
+                    string statusClass = Model.Status == Asistencia.Models.ProgressStatus.Draft
+                        ? "bg-warning-subtle text-warning-emphasis"
+                        : "bg-success-subtle text-success";
+                }
+                <span id="headerStatusBadge" class="badge @statusClass px-3 py-2">
+                    <i class="fas fa-circle me-2 small"></i>
+                    <span id="headerStatusText">@statusLabel</span>
+                </span>
+            </div>
+        </div>
+        <hr class="my-2" />
+    </div>
+</div>
