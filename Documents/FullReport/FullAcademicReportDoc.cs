@@ -280,7 +280,7 @@ namespace Asistencia.Documents.FullReport
                 container.Background(Colors.Grey.Lighten4).Padding(15).AlignCenter().Column(col =>
                 {
                     col.Item().Text("⚠️").Bold().FontSize(20).AlignCenter();
-                    col.Item().Text("No hay registro de califiacaciones estructurado para la asignatura ").Italic().FontColor(Colors.Grey.Darken1).FontSize(14);
+                    col.Item().Text("No hay registro de calificaciones estructurado para la asignatura ").Italic().FontColor(Colors.Grey.Darken1).FontSize(14);
                 });
                 return;
             }
@@ -364,7 +364,7 @@ namespace Asistencia.Documents.FullReport
                     var rowBg = studentIndex % 2 == 0 ? Colors.Grey.Lighten5 : Colors.White;
                     table.Cell().Background(rowBg).Border(1).BorderColor(BorderColorLight).Padding(4).AlignMiddle().Column(c =>
                     {
-                        c.Item().Text(student.StudentFullName ?? "SIn Nombre").Bold().FontSize(6.7F);
+                        c.Item().Text(student.StudentFullName ?? "Sin Nombre").Bold().FontSize(6.7F);
                         c.Item().Text(student.StudentId ?? "N/A").Bold().FontSize(7).FontColor(Colors.Grey.Lighten1);
 
                     });
@@ -488,7 +488,7 @@ namespace Asistencia.Documents.FullReport
                                 .BorderBottom(1)
                                 .BorderColor(Colors.Green.Lighten2)
                                 .Padding(2).Text($"Total {term.Name}")
-                                .FontSize(10).Bold().FontColor(Colors.Green.Lighten4);
+                                .FontSize(10).Bold().FontColor(Colors.Green.Darken4);
                             table.Cell().Background(Colors.Green.Lighten5)
                                 .BorderBottom(1)
                                 .BorderColor(Colors.Green.Lighten2)
@@ -496,7 +496,7 @@ namespace Asistencia.Documents.FullReport
                                 .Bold()
                                 .FontSize(10)
                                 .AlignRight()
-                                .FontColor(Colors.Green.Lighten4);
+                                .FontColor(Colors.Green.Darken4);
                         });
                     }
                 }
