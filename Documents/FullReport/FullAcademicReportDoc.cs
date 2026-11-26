@@ -12,7 +12,7 @@ namespace Asistencia.Documents.FullReport
         private readonly string UraccanOrange = "#F7931E";
         private readonly string BorderColorLight = Colors.Grey.Lighten2;
 
-        public FullAcademicReportDoc( FullAcademicReportViewModel model)
+        public FullAcademicReportDoc(FullAcademicReportViewModel model)
         {
             _model = model;
         }
@@ -31,7 +31,7 @@ namespace Asistencia.Documents.FullReport
                         .Bold().FontSize(12).FontColor(UraccanBlue);
                     col.Item().Element(ComposeCourseInfoSection);
                     col.Item().PaddingBottom(15);
-                    if(!string.IsNullOrEmpty(_model.MarkdownContent))
+                    if (!string.IsNullOrEmpty(_model.MarkdownContent))
                     {
                         col.Item().PaddingBottom(15).Column(markdown =>
                         {
@@ -42,7 +42,7 @@ namespace Asistencia.Documents.FullReport
                         .Bold()
                         .FontSize(12)
                         .FontColor(UraccanBlue);
-                    if(_model.GradeBook?.Terms != null)
+                    if (_model.GradeBook?.Terms != null)
                     {
                         foreach (var term in _model.GradeBook.Terms)
                         {
@@ -75,6 +75,7 @@ namespace Asistencia.Documents.FullReport
                     col.Item().Padding(15)
                         .Text("IV. Calificación".ToUpper()).Bold().FontSize(12).FontColor(UraccanBlue);
                     col.Item().Element(ComposeGradeBookSection);
+                    
                 });
                 page.Footer().Element(ComposeGlobalFooter);
             });
@@ -85,12 +86,14 @@ namespace Asistencia.Documents.FullReport
                 page.Header().Element(ComposeGlobalHeader);
                 page.Content().PaddingVertical(10).Column(col =>
                 {
+                    col.Item().Element(AssigmentList);
+                    col.Item().PageBreak();
                     col.Item().PaddingBottom(5).Text("V. Atención estudiantil".ToUpper()).Bold().FontSize(12).FontColor(UraccanBlue);
                     col.Item().Element(ComposeAttentionRecordsSection);
                 });
                 page.Footer().Element(ComposeGlobalFooter);
             });
-            
+
         }
         #region 1. Compoente de encabezado Global
         public void ComposeGlobalHeader(IContainer container)
@@ -132,7 +135,7 @@ namespace Asistencia.Documents.FullReport
         #region 3. Reutilización de Tabla Estadística (Tu código de Avance Programático)
         void ComposeProgrammaticStatisticsSection(IContainer container, ProgrammaticProgressViewModel? progModel)
         {
-            
+
             container.Table(table =>
             {
                 table.ColumnsDefinition(col =>
@@ -180,10 +183,10 @@ namespace Asistencia.Documents.FullReport
                     columns.ConstantColumn(25);
                     columns.RelativeColumn(1);
                     columns.RelativeColumn(4);
-                    foreach (var d in attModel.Dates ) columns.ConstantColumn(20);
+                    foreach (var d in attModel.Dates) columns.ConstantColumn(20);
                     columns.ConstantColumn(40);
                 });
-                table.Header(header => 
+                table.Header(header =>
                 {
                     header.Cell().Background(UraccanBlue).Padding(3).AlignCenter().Text("#").FontColor(Colors.White).Bold();
                     header.Cell().Background(UraccanBlue).Padding(3).Text("Carnet").FontColor(Colors.White).Bold();
@@ -227,7 +230,7 @@ namespace Asistencia.Documents.FullReport
                 container.Background(Colors.Grey.Lighten4).Padding(5).AlignCenter().Text("No se registran eventos de atención o tutorías especiales en este periodo.").Italic().FontColor(Colors.Grey.Medium);
                 return;
             }
-            container.Table(table => 
+            container.Table(table =>
             {
                 table.ColumnsDefinition(columns =>
                 {
@@ -283,15 +286,15 @@ namespace Asistencia.Documents.FullReport
             }
             int totalAssignmetsCount = gradebook.Terms.Sum(t => (t.Assignments?.Count ?? 0));
             int totalTermsExtraColumns = gradebook.Terms.Count * 2;
-            int totalColumns = 1 + totalAssignmetsCount + 1;
+            int totalColumns = totalAssignmetsCount + 2;
             container.Table(table =>
             {
                 table.ColumnsDefinition(columns =>
                 {
                     columns.RelativeColumn(2);
-                    foreach(var term in gradebook.Terms)
+                    foreach (var term in gradebook.Terms)
                     {
-                        foreach(var task in term!.Assignments!)
+                        foreach (var task in term!.Assignments!)
                         {
                             columns.ConstantColumn(30);
                         }
@@ -303,7 +306,7 @@ namespace Asistencia.Documents.FullReport
                 table.Header(header =>
                 {
                     header.Cell().Background(Colors.Green.Lighten3).Padding(4).AlignMiddle().Text("").Bold().FontSize(8).FontColor(Colors.Green.Darken3);
-                    foreach(var term in gradebook.Terms)
+                    foreach (var term in gradebook.Terms)
                     {
                         int termColSpan = (term.Assignments?.Count ?? 0) + 2;
                         header.Cell()
@@ -322,23 +325,23 @@ namespace Asistencia.Documents.FullReport
                         .Border(1).BorderColor(Colors.White)
                         .Padding(4).AlignCenter().AlignMiddle()
                         .Text("Nota\nFinal").Bold().FontColor(Colors.White).FontSize(8).AlignCenter();
-                    header.Cell().Background(Colors.Green.Lighten3).Padding(2).Text("Nombre de Estudiantes").Bold().FontSize(8).FontColor(Colors.Green.Darken3);
-                    
+                    header.Cell().Background(Colors.Green.Lighten3).Padding(2).Text("Nombre de Estudiantes").Bold().FontSize(8).FontColor(Colors.Green.Darken4);
+
                     foreach (var term in gradebook.Terms)
-                    {   
+                    {
                         foreach (var task in term.Assignments!)
                         {
                             var taskBg = task.IsExam ? Colors.Red.Lighten5 : Colors.White;
                             var taskTextColor = task.IsExam ? Colors.Red.Darken3 : Colors.Blue.Darken3;
                             string shortTitle = task.Title.Length > 9 ? task.Title.Substring(0, 7) + ".." : task.Title;
-                            
+
                             header.Cell().Background(taskBg).Border(1).BorderColor(BorderColorLight).Padding(2).AlignCenter().AlignMiddle().Column(c =>
                             {
                                 c.Item().Text(shortTitle).Bold().FontColor(taskTextColor).FontSize(6.5f).LineHeight(0.9f);
                                 c.Item().Text(text =>
                                 {
-                                    text.Span("pts").FontSize(5.4F).FontColor(Colors.Grey.Darken1).Superscript();
-                                    text.Span($"/{task.MaxPoints}").FontColor(Colors.Grey.Darken1).FontSize(6);
+                                    text.Span($"{task.MaxPoints}").FontColor(Colors.Grey.Darken1).FontSize(6);
+                                    text.Span("pts").FontSize(5.4F).FontColor(Colors.Grey.Darken1).Subscript();
 
                                 });
                             });
@@ -346,7 +349,7 @@ namespace Asistencia.Documents.FullReport
                         header.Cell().Background(Colors.Grey.Lighten3).Border(1).BorderColor(BorderColorLight).Padding(2).AlignCenter().AlignMiddle()
                             .Text("Total\nAcum").Bold().FontSize(6.5f).FontColor(Colors.Green.Darken3).AlignCenter();
                         header.Cell().Background(Colors.Grey.Lighten3).Border(1).BorderColor(BorderColorLight).Padding(2).AlignCenter().AlignMiddle()
-                            .Text($"Total\n{term.Name}").Bold().FontSize(7).AlignCenter();   
+                            .Text($"Total\n{term.Name}").Bold().FontSize(7).AlignCenter();
                     }
                     header.Cell()
                       .Background(UraccanBlue)
@@ -356,20 +359,20 @@ namespace Asistencia.Documents.FullReport
                 });
                 int studentIndex = 1;
 
-                foreach(var student in gradebook.Students!)
+                foreach (var student in gradebook.Students!)
                 {
                     var rowBg = studentIndex % 2 == 0 ? Colors.Grey.Lighten5 : Colors.White;
                     table.Cell().Background(rowBg).Border(1).BorderColor(BorderColorLight).Padding(4).AlignMiddle().Column(c =>
                     {
                         c.Item().Text(student.StudentFullName ?? "SIn Nombre").Bold().FontSize(6.7F);
                         c.Item().Text(student.StudentId ?? "N/A").Bold().FontSize(7).FontColor(Colors.Grey.Lighten1);
-                       
+
                     });
-                    foreach(var term in gradebook.Terms)
+                    foreach (var term in gradebook.Terms)
                     {
                         double taskSum = 0;
                         double termSum = 0;
-                        foreach(var task in term.Assignments!)
+                        foreach (var task in term.Assignments!)
                         {
                             double? gradeVal = student.Grades != null && student!.Grades!.ContainsKey(task.AssignmentId) ? student.Grades[task.AssignmentId] : null;
                             if (gradeVal.HasValue)
@@ -409,6 +412,96 @@ namespace Asistencia.Documents.FullReport
             });
         }
         #endregion
-        
+        void AssigmentList(IContainer container)
+        {
+            var terms = _model.GradeBook?.Terms;
+            if (terms == null || !terms.Any())
+            {
+                container.Column(col =>
+                {
+                    col.Item().Text("Vacío").FontColor(Colors.Grey.Darken1);
+                });
+                return;
+            }
+
+            container.Column(col =>
+            {
+                col.Spacing(8);
+                col.Item().Text("Evaluaciones").Bold().FontSize(14).FontColor(UraccanBlue);
+
+                foreach (var term in terms)
+                {
+                    col.Item().PaddingTop(6).Text(term.Name).Bold().FontSize(12.0f);
+
+                    if (term.Assignments != null && term.Assignments.Any())
+                    {
+                        col.Item().Table(table =>
+                        {
+                            table.ColumnsDefinition(coldef =>
+                            {
+                                coldef.RelativeColumn();
+                                coldef.ConstantColumn(75);
+                            });
+
+                            table.Header(header =>
+                            {
+                                header.Cell().Background(Colors.Grey.Lighten3).Padding(4).Text("Actividad").Bold();
+                                header.Cell().Background(Colors.Grey.Lighten3).Padding(4).AlignRight().Text("Puntos").Bold();
+                            });
+                            int i = 1;
+                            double totalTerm = 0;
+                            foreach (var task in term.Assignments)
+                            {
+                                totalTerm += task.MaxPoints;
+                                if (task.IsExam)
+                                {
+                                    table.Cell().Background(Colors.Yellow.Lighten4).BorderBottom(1).BorderColor(Colors.Yellow.Lighten2).Padding(2)
+                                    .Text(task.Title).FontSize(10);
+
+                                    table.Cell().Background(Colors.Yellow.Lighten4).BorderBottom(1).BorderColor(Colors.Yellow.Lighten2).Padding(2)
+                                        .AlignRight().Text($"{task.MaxPoints} pts").Bold().FontSize(10);
+                                    
+                                }
+                                else
+                                {
+                                    if(i % 2 == 0)
+                                    {
+                                        table.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten2).Padding(2)
+                                    .Text(task.Title).Italic().FontSize(10);
+
+                                        table.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten2).Padding(2)
+                                            .AlignRight().Text($"{task.MaxPoints} pts").Bold().FontSize(10);
+                                    }
+                                    else
+                                    {
+                                        table.Cell().Background(Colors.LightBlue.Lighten4).BorderBottom(1).BorderColor(Colors.LightBlue.Lighten3).Padding(2)
+                                    .Text(task.Title).Italic().FontSize(10);
+
+                                        table.Cell().Background(Colors.LightBlue.Lighten4).BorderBottom(1).BorderColor(Colors.LightBlue.Lighten3).Padding(2)
+                                            .AlignRight().Text($"{task.MaxPoints} pts").Bold().FontSize(10);
+                                    }
+                                }
+                                i++;
+                            }
+                            table.Cell()
+                                .Background(Colors.Green.Lighten5)
+                                .BorderBottom(1)
+                                .BorderColor(Colors.Green.Lighten2)
+                                .Padding(2).Text($"Total {term.Name}")
+                                .FontSize(10).Bold().FontColor(Colors.Green.Lighten4);
+                            table.Cell().Background(Colors.Green.Lighten5)
+                                .BorderBottom(1)
+                                .BorderColor(Colors.Green.Lighten2)
+                                .Padding(2).Text($"{totalTerm} pts")
+                                .Bold()
+                                .FontSize(10)
+                                .AlignRight()
+                                .FontColor(Colors.Green.Lighten4);
+                        });
+                    }
+                }
+            });
+        }
+
     }
 }
