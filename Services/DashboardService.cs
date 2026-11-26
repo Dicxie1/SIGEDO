@@ -161,7 +161,7 @@ namespace Asistencia.Services
             
             return weekAgenda;
         }
-        public async Task<CurrentClassViewModel> GetCurrentClassViewModelAsync()
+        public async Task<CurrentClassViewModel?> GetCurrentClassViewModelAsync()
         {
             var today = DateTime.Today.DayOfWeek;
             var now = DateTime.Now.TimeOfDay;
