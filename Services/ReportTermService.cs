@@ -883,7 +883,13 @@ public class ReportTermService
                      t.AccumulatedWeight,
                      t.ExamWeight,
                      // Lista de estudiantes matriculados en el curso
-                     Enrollments = t.Course.Enrollments.Select(e => new { e.EnrollmentId, e.Status  }).ToList(),
+                     Enrollments = t.Course != null
+                         ? t.Course.Enrollments.Select(e => new EnrollmentsBasicDto
+                         {
+                             EnrollmentId = e.EnrollmentId,
+                             Status = e.Status
+                         }).ToList()
+                         : new List<EnrollmentsBasicDto>(),
                      // Tareas y calificaciones
                      Assignments = t.Assignments
                          .Where(a => a.MaxPoints > 0)
@@ -923,7 +929,10 @@ public class ReportTermService
                 .Select(s => s.EnrollmentId)
                 .ToHashSet();
         int dropoutCount = termData.Enrollments
-                .Count(e => e.Status == EnrollmentStatus.Active || !activeStudentIdsInTerm.Contains(e.EnrollmentId));
+                .Count(e =>
+                    e.Status == EnrollmentStatus.Withdrawn ||
+                    e.Status == EnrollmentStatus.Abandoned ||
+                    !activeStudentIdsInTerm.Contains(e.EnrollmentId));
         int failedCount = 0;
         var evaluatedStudentIds = activeStudentIdsInTerm;
 
