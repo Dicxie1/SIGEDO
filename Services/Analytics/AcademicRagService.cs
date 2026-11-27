@@ -1,5 +1,4 @@
 using Asistencia.Documents.FullReport.Models;
-using Microsoft.Extensions.Configuration;
 using Microsoft.SemanticKernel;
 using Microsoft.SemanticKernel.ChatCompletion;
 using System.Text;
@@ -9,10 +8,10 @@ namespace Asistencia.Services.Analytics
     public class AcademicRagService
     {
         private readonly Kernel _kernel;
-        
+
         public AcademicRagService(IConfiguration configuration)
         {
-            
+
             string apiKey = configuration["GeminiOpenAiEndpoint:ApiKey"] ?? string.Empty;
             string modelId = configuration["GeminiOpenAiEndpoint:ModelId"] ?? "gemini-1.5-pro";
             string baseUrl = configuration["GeminiOpenAiEndpoint:BaseUrl"] ?? "http://localhost:11434/v1/";
@@ -28,8 +27,8 @@ namespace Asistencia.Services.Analytics
                 modelId: modelId,
                 apiKey: apiKey,
                 endpoint: new Uri(baseUrl),
-                httpClient : customHttpClient
-                
+                httpClient: customHttpClient
+
             );
 
             _kernel = builder.Build();
@@ -54,7 +53,7 @@ namespace Asistencia.Services.Analytics
             try
             {
                 await SendStatusAsync(outputStream, "rag_retrieval", "Recuperando y analizando datos del Syllabus, Asistencia y Tutorías...");
-                
+
                 string academicContext = FormatDataToContext(data);
                 var chatService = _kernel.GetRequiredService<IChatCompletionService>();
 
@@ -102,7 +101,7 @@ Si ves texto que requiera ser formateado como '\text{{texto}}', reemplázalo inm
                     history.AddUserMessage(prompts[i]);
 
                     var streamingResponse = chatService.GetStreamingChatMessageContentsAsync(history);
-                    
+
                     Console.WriteLine($"Iniciando streaming para bloque {i + 1}...");
                     await foreach (var chunk in streamingResponse)
                     {
@@ -164,7 +163,7 @@ Si ves texto que requiera ser formateado como '\text{{texto}}', reemplázalo inm
 
                 // 2. Línea de Separación Obligatoria para tablas Markdown
                 sb.AppendLine("|---|---|---|---|---|");
-                foreach(var syllabus  in data.Syllabus!){
+                foreach (var syllabus in data.Syllabus!) {
                     // Limpiamos saltos de línea internos que puedan romper las filas de la tabla
                     string content = syllabus.Content?.Replace("\r\n", " ").Replace("\n", " ") ?? "N/A";
                     string strategies = syllabus.Strategies?.Replace("\r\n", " ").Replace("\n", " ") ?? "N/A";
@@ -193,7 +192,75 @@ Si ves texto que requiera ser formateado como '\text{{texto}}', reemplázalo inm
             }
             return sb.ToString();
 
+        } 
+
+        public async Task ChatWithAiStreamAsync(FullAcademicReportViewModel data, string prompt, string mode, Stream outputStream)
+        {
+            var academicContext = FormatDataToContext(data);
+            var chatService = _kernel.GetRequiredService<IChatCompletionService>();
+            string modeInstruction = mode.ToLower() == "create"
+                ? "Tu enfoque principal en esta consulta es la CREACION DE CONTENIDO DIDÁCTICOS (planes de clase, evaluación, guías, etc.)"
+                : "Tu enfoque principal en esta consulta es el ANÁLISIS DEL CURSO (estadística, asistencia,  calificaciones, alumnos en riesgo)";
+            var systemInstructions = $@"
+                Sos el Co-piloto Académico y Creativo Inteligente.
+                Tu rol es dual: ayudás al docente tanto en el análisis del curso como en la generación de material didáctico.
+                {modeInstruction}
+
+                INFORMACIÓN REAL DEL CURSO:
+                {academicContext}
+
+                CAPACIDADES DE GENERACIÓN DE CONTENIDO:
+                - Planes de Clase: Diseña estructuras de sesiones (Inicio, Desarrollo, Cierre), metodologías activas y tiempos basados en los contenidos del Syllabus.
+                - Infografías y Material Visual: Diseña la estructura textual, títulos, secciones y descripciones visuales para que el docente cree infografías.
+                - Evaluaciones y Ejercicios: Genera bancos de preguntas de opción múltiple, desarrollo o estudios de caso adaptados al nivel del curso.
+                - Guías y Apuntes: Redacta resúmenes sencillos o explicaciones de temas complejos del Syllabus.
+
+                REGLAS DE FORMATO:
+                - Presenta planes de clase y guías utilizando tablas y listas estructuradas en Markdown.
+                - Propón descripciones de imágenes claras y listas para usar en generadores visuales.
+                - Responde siempre en español con un tono empático y constructivo.
+            ";
+
+            try
+            {
+                var history = new ChatHistory();
+                history.AddSystemMessage(systemInstructions);
+                history.AddUserMessage(prompt);
+
+                var streamingResponse = chatService.GetStreamingChatMessageContentsAsync(history);
+
+                await foreach (var chunk in streamingResponse)
+                {
+                    if (chunk != null && !string.IsNullOrEmpty(chunk.Content))
+                    {
+                        // Formato estándar Server-Sent Events (data: CONTENIDO\n\n) con Base64
+                        string base64Content = Convert.ToBase64String(Encoding.UTF8.GetBytes(chunk.Content));
+                        string dataChunk = $"data: {base64Content}\n\n";
+                        byte[] bytes = Encoding.UTF8.GetBytes(dataChunk);
+
+                        await outputStream.WriteAsync(bytes, 0, bytes.Length);
+                        await outputStream.FlushAsync();
+                    }
+                }
+            }
+            catch(Exception ex)
+            {
+                Console.WriteLine($"Error en streaming de Chat: {ex.Message}");
+                try
+                {
+                    var errorData = new { message = $"Error de procesamiento: {ex.Message}" };
+                    string json = JsonSerializer.Serialize(errorData);
+                    string sseEvent = $"event: error\ndata: {json}\n\n";
+                    byte[] bytes = Encoding.UTF8.GetBytes(sseEvent);
+                    await outputStream.WriteAsync(bytes, 0, bytes.Length);
+                    await outputStream.FlushAsync();
+                }
+                catch
+                {
+                    // Ignorar si el stream ya se cerró
+                }
+            }
+
         }
-       
     }
 }

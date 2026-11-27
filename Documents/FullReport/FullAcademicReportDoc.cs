@@ -54,7 +54,8 @@ namespace Asistencia.Documents.FullReport
                                     .Bold().FontSize(9).FontColor(UraccanOrange);
 
                                 // Pasamos el modelo específico hallado al componente
-                                col.Item().PaddingBottom(10).Element(container => ComposeProgrammaticStatisticsSection(container, progModel));
+                                col.Item().PaddingBottom(6).Element(container => ComposeProgrammaticStatisticsSection(container, progModel));
+                                col.Item().PaddingBottom(12).Element(container => ComposeProgrammaticDescriptiveSection(container, progModel));
                             }
                         }
                     }
@@ -169,6 +170,77 @@ namespace Asistencia.Documents.FullReport
             table.Cell().Border(1).BorderColor(Colors.Grey.Lighten2).Padding(4).AlignCenter().Text($"{h}{sfx}").FontSize(5.5F);
             table.Cell().Border(1).BorderColor(Colors.Grey.Lighten2).Padding(4).AlignCenter().Text($"{m}{sfx}").FontSize(5.5F);
             table.Cell().Border(1).BorderColor(Colors.Grey.Lighten2).Padding(4).Background(Colors.Grey.Lighten4).AlignCenter().Text($"{t}{sfx}").Bold().FontSize(5.5F);
+        }
+
+        void ComposeProgrammaticDescriptiveSection(IContainer container, ProgrammaticProgressViewModel? progModel)
+        {
+            var columns = new (string Header, string? Value)[]
+            {
+                ("Contenidos Desarrollados", progModel?.DevelopedContents),
+                ("Logros", progModel?.Achievements),
+                ("Limitaciones", progModel?.Limitations),
+                ("Recomendaciones", progModel?.Suggestions),
+                ("Observaciones", progModel?.MethodologicalAdjustments)
+            };
+
+            bool hasContent = progModel != null && (
+                progModel.HasSavedReport ||
+                columns.Any(c => !string.IsNullOrWhiteSpace(c.Value)));
+
+            container.Table(table =>
+            {
+                table.ColumnsDefinition(col =>
+                {
+                    for (int i = 0; i < columns.Length; i++)
+                    {
+                        col.RelativeColumn();
+                    }
+                });
+
+                table.Header(header =>
+                {
+                    foreach (var (title, _) in columns)
+                    {
+                        header.Cell()
+                            .Background(UraccanBlue)
+                            .Border(1)
+                            .BorderColor(Colors.White)
+                            .Padding(3)
+                            .AlignCenter()
+                            .Text(title)
+                            .FontColor(Colors.White)
+                            .Bold()
+                            .FontSize(7.5F);
+                    }
+                });
+
+                if (!hasContent)
+                {
+                    table.Cell()
+                        .ColumnSpan((uint)columns.Length)
+                        .Background(Colors.Grey.Lighten5)
+                        .Border(1)
+                        .BorderColor(BorderColorLight)
+                        .Padding(6)
+                        .AlignCenter()
+                        .Text("Sin contenidos ni observaciones registradas para este corte.")
+                        .Italic()
+                        .FontSize(7.5F)
+                        .FontColor(Colors.Grey.Darken1);
+                    return;
+                }
+
+                foreach (var (_, value) in columns)
+                {
+                    string text = string.IsNullOrWhiteSpace(value) ? "N/A" : value.Trim();
+                    table.Cell()
+                        .Border(1)
+                        .BorderColor(BorderColorLight)
+                        .Padding(4)
+                        .Text(text)
+                        .FontSize(7F);
+                }
+            });
         }
         #endregion
         #region  4. Reutilización de Matriz de Asistencia (Tu código de AttendanceDocument)
