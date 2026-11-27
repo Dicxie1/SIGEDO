@@ -1,36 +1,88 @@
 @model Asistencia.Models.ViewModels.CourseDetailsViewModel
-@foreach( var student in Model.EnrolledStudents){
- <tr id="est-@student.EnrollmentId">
-    <td class="ps-4">
-        <div class="d-flex align-items-center">
-            <div class="rounded-circle bg-primary text-primary bg-opacity-10 fw-bold d-flex justify-content-center align-items-center me-3" style="width: 60px; height: 60px;">
-                @student.StudentInitials
+@using Asistencia.Models
+@foreach (var student in Model.EnrolledStudents)
+{
+    var (statusText, statusBadgeClass) = student.Status switch
+    {
+        EnrollmentStatus.Active => ("Activo", "bg-success-subtle text-success"),
+        EnrollmentStatus.Withdrawn => ("Retirado", "bg-warning-subtle text-warning-emphasis"),
+        EnrollmentStatus.Abandoned => ("Abandono", "bg-danger-subtle text-danger"),
+        EnrollmentStatus.Cancelled => ("Cancelado", "bg-secondary-subtle text-secondary"),
+        EnrollmentStatus.Completed => ("Completado", "bg-primary-subtle text-primary"),
+        _ => ("Activo", "bg-success-subtle text-success")
+    };
+    <tr id="est-@student.EnrollmentId" data-status="@student.Status">
+        <td class="ps-4">
+            <div class="d-flex align-items-center">
+                <div class="rounded-circle bg-primary text-primary bg-opacity-10 fw-bold d-flex justify-content-center align-items-center me-3" style="width: 52px; height: 52px;">
+                    @student.StudentInitials
+                </div>
+                <div>
+                    <div class="fw-bold text-dark">@student.FullName</div>
+                    <div class="small text-muted">@student.StudentId</div>
+                </div>
             </div>
-            <div>
-                <div class="fw-bold text-dark">@student.FullName </div>
-                <div class="small text-muted">@student.StudentId</div>
+        </td>
+        <td>@student.Email</td>
+        <td>@student.Cellphone</td>
+        <td>@student.Sexo</td>
+        <td>@student.Ethnic</td>
+        <td>
+            <span class="badge @statusBadgeClass">@statusText</span>
+            <div class="small text-muted mt-1">
+                Mat: @student.EnrollmentDate.ToString("dd/MM/yyyy")
+                @if (student.WithdrawDate.HasValue)
+                {
+                    <span class="d-block text-danger">Ret: @student.WithdrawDate.Value.ToString("dd/MM/yyyy")</span>
+                }
             </div>
-        </div>
-    </td>
-    <td>@student.Email</td>
-    <td>@student.Cellphone</td>
-    <td>@student.Sexo</td>
-    <td>@student.Ethnic</td>
-    <td>
-        <button class="btn btn-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modalViewStudentProgress" 
-        data-student-Id="@student.StudentId"
-        data-student-Name ="@student.FullName"
-        data-sex="@student.Sexo"
-        data-ethinc="@student.Ethnic"
-        data-email="@student.Email"
-        data-course="@Model.CourseName"
-        data-course-id="@Model.CourseId"
-        data-enrollment-id="@student.EnrollmentId"
-        onclick="preparedStudentInfoModal(this.dataset)"><i class="fas fa-eye"></i></button>
-        <button class="btn btn-danger btn-delete btn-sm" data-code="@Model!.CourseId" data-student="@student.EnrollmentId" data-name="@student.FullName">
-            <i class="fas fa-square-xmark"></i>
-        </button> 
-   </td>
-
-</tr>
+        </td>
+        <td class="text-nowrap">
+            <button type="button"
+                    class="btn btn-secondary btn-sm"
+                    title="Ver progreso académico"
+                    data-bs-toggle="modal"
+                    data-bs-target="#modalViewStudentProgress"
+                    data-student-id="@student.StudentId"
+                    data-student-name="@student.FullName"
+                    data-sex="@student.Sexo"
+                    data-ethinc="@student.Ethnic"
+                    data-email="@student.Email"
+                    data-course="@Model.CourseName"
+                    data-course-id="@Model.CourseId"
+                    data-enrollment-id="@student.EnrollmentId"
+                    onclick="preparedStudentInfoModal(this.dataset)">
+                <i class="fas fa-eye"></i>
+            </button>
+            <button type="button"
+                    class="btn btn-outline-primary btn-sm"
+                    title="Gestionar matrícula (estado y fechas)"
+                    data-enrollment-id="@student.EnrollmentId"
+                    data-course-id="@Model.CourseId"
+                    data-student-name="@student.FullName"
+                    data-student-id="@student.StudentId"
+                    data-status="@((int)student.Status)"
+                    data-enrollment-date="@student.EnrollmentDate.ToString("yyyy-MM-dd")"
+                    data-withdraw-date="@(student.WithdrawDate?.ToString("yyyy-MM-dd") ?? string.Empty)"
+                    onclick="openManageEnrollmentModal(this.dataset)">
+                <i class="fas fa-sliders"></i>
+            </button>
+            <a asp-controller="Students"
+               asp-action="Edit"
+               asp-route-id="@student.StudentId"
+               class="btn btn-outline-secondary btn-sm"
+               title="Editar ficha personal del estudiante">
+                <i class="fas fa-user-pen"></i>
+            </a>
+            <button type="button"
+                    class="btn btn-danger btn-delete btn-sm"
+                    title="Eliminar matrícula del curso"
+                    data-code="@Model!.CourseId"
+                    data-student="@student.StudentId"
+                    data-enrollment="@student.EnrollmentId"
+                    data-name="@student.FullName">
+                <i class="fas fa-square-xmark"></i>
+            </button>
+        </td>
+    </tr>
 }

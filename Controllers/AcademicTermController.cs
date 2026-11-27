@@ -20,7 +20,7 @@ public class AcademicTermController : Controller
     [HttpGet("/Course/{courseid}/EvalutionConfig")]
     public async Task<IActionResult> EvaluationConfig(int courseid)
     {
-        var viewModel = await _academicTermService.GetCourseTerm(courseid);
+        var viewModel = await _academicTermService.GetCourseTerm(courseid)!;
         if (viewModel == null) return BadRequest();
         return View("_ConfigCourse", viewModel);
     }
