@@ -170,9 +170,33 @@ public class CourseReportController : Controller
         if (reportViewModel == null) return;
         await _ragService.GenerateAcademicAnaliticsStreamAsync(reportViewModel, Response.Body);
     }
-    [HttpGet("/Course/{courseId}/ProgrammaticProgress/{termId}/GenerateReflection")]
-    public async Task GenerateReflection(int courseId, int termId)
+    [HttpPost("/Course/{courseId}/ProgrammaticProgress/{termId}/GenerateReflection")]
+    public async Task GenerateReflection(
+        int courseId,
+        int termId,
+        [FromBody] GenerateReflectionRequest request)
     {
+        ReflectionSection? selectedSection = null;
+        if (!string.IsNullOrWhiteSpace(request.Section))
+        {
+            if (!Enum.TryParse<ReflectionSection>(request.Section, true, out var parsedSection) ||
+                !Enum.IsDefined(typeof(ReflectionSection), parsedSection))
+            {
+                Response.StatusCode = StatusCodes.Status400BadRequest;
+                await Response.WriteAsync("La sección solicitada no es válida.");
+                return;
+            }
+
+            selectedSection = parsedSection;
+        }
+
+        if (request.AdditionalPrompt?.Length > 6000)
+        {
+            Response.StatusCode = StatusCodes.Status400BadRequest;
+            await Response.WriteAsync("El prompt adicional no puede superar los 6000 caracteres.");
+            return;
+        }
+
         Response.ContentType = "text/event-stream";
         Response.Headers.Append("Cache-Control", "no-cache");
         Response.Headers.Append("Connection", "keep-alive");
@@ -206,6 +230,8 @@ public class CourseReportController : Controller
             lowestAssignment,
             termAnalytics,
             term,
-            Response.Body);
+            Response.Body,
+            selectedSection,
+            request.AdditionalPrompt);
     }
 }

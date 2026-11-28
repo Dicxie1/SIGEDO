@@ -41,6 +41,7 @@
         const modal = new bootstrap.Modal(
                 document.getElementById('editorModal')
         );
+        const textPrompt = new Quill('#txtPrompt',{theme: 'snow'});
         const sectionMap = {
             'developedcontents': 'target-DevelopedContents',
             'achievements': 'target-Achievements',
@@ -48,6 +49,14 @@
             'recommendations': 'target-Suggestions', 
             'observations': 'target-MethodologicalAdjustments'
         };
+        const sectionByProperty = {
+            DevelopedContents: 'DevelopedContents',
+            Achievements: 'Achievements',
+            Limitations: 'Weaknesses',
+            Suggestions: 'Recommendations',
+            MethodologicalAdjustments: 'Observations'
+        };
+        let aiGenerationInProgress = false;
         document.addEventListener("DOMContentLoaded", function(e){
             initializeNavigation();
             initializeReflectionEditors();
@@ -116,57 +125,124 @@
                 .querySelector(".reflection-editor");
         }
         function initializeAIButtons(){
-            document
-                .querySelectorAll(".btn-generate-ai, .btn-ai-action[data-action='generate-all']")
-                .forEach(button=>{
-                    button.addEventListener("click", (e)=>{
-                        e.preventDefault();
-                        generateReflection();
-                    });
-                });
+            document.addEventListener("click", event => {
+                const button = event.target.closest(
+                    ".btn-generate-ai, .btn-ai-action[data-action='generate-all'], .btn-ai-action[data-action='generate-section']"
+                );
+
+                if (!button || aiGenerationInProgress) return;
+                event.preventDefault();
+
+                if (button.dataset.action === "generate-section") {
+                    const sectionName = sectionByProperty[button.dataset.property];
+                    if (!sectionName) {
+                        Swal.fire("Error", "No se reconoció la sección seleccionada.", "error");
+                        return;
+                    }
+
+                    generateReflection(sectionName, button.dataset.property);
+                    return;
+                }
+
+                // Sin sección seleccionada, el servicio genera las cinco.
+                generateReflection();
+            });
         }
         function setAiButtonsDisabled(disabled){
             document.querySelectorAll(".btn-generate-ai").forEach(b => b.disabled = disabled);
+            document.querySelectorAll(".btn-ai-action[data-action='generate-all'], .btn-ai-action[data-action='generate-section']")
+                .forEach(link => {
+                    link.classList.toggle("disabled", disabled);
+                    link.setAttribute("aria-disabled", String(disabled));
+                });
         }
-        function generateReflection(){
-            clearEditors();
+
+        async function generateReflection(sectionName = null, propertyName = null){
+            const termId = document.getElementById("termId")?.value;
+            if (!termId) {
+                Swal.fire("Atención", "Selecciona un corte académico.", "warning");
+                return;
+            }
+
+            const globalPrompt = textPrompt.getText().trim();
+            const sectionPrompt = propertyName
+                ? document.getElementById(`customPrompt-${propertyName}`)?.value.trim() || ""
+                : "";
+            const additionalPrompt = [globalPrompt, sectionPrompt].filter(Boolean).join("\n\n");
+
+            aiGenerationInProgress = true;
+            if (sectionName) clearSection(sectionName);
+            else clearEditors();
+
             setAiButtonsDisabled(true);
-            updatePipelineStatus("Conectando con el servicio de IA...");
-            const termId =
-                document.getElementById("termId").value;
-            const source =new EventSource(
-                    `/Course/${courseId}/ProgrammaticProgress/${termId}/GenerateReflection`
+            updatePipelineStatus(sectionName
+                ? "Generando la sección seleccionada..."
+                : "Generando las cinco secciones...");
+
+            try {
+                const response = await fetch(
+                    `/Course/${courseId}/ProgrammaticProgress/${termId}/GenerateReflection`,
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Accept": "text/event-stream"
+                        },
+                        body: JSON.stringify({
+                            section: sectionName,
+                            additionalPrompt
+                        })
+                    }
                 );
-            source.addEventListener("status", e=>{
-                updatePipelineStatus(decodeBase64Utf8(e.data));
-            });
-            source.addEventListener("developedcontents", e=>{
-                appendSection("developedcontents", decodeBase64Utf8(e.data));
-            });
-            source.addEventListener("achievements", e=>{
-                appendSection("achievements", decodeBase64Utf8(e.data));
-            });
-            source.addEventListener("weaknesses", e=>{
-                appendSection("weaknesses", decodeBase64Utf8(e.data));
-            });
-            source.addEventListener("recommendations", e=>{
-                appendSection("recommendations", decodeBase64Utf8(e.data));
-            });
-            source.addEventListener("observations", e=>{
-                appendSection("observations", decodeBase64Utf8(e.data));
-            });
-            source.addEventListener("completed", ()=>{
-                source.close();
+
+                if (!response.ok || !response.body) {
+                    const message = await response.text();
+                    throw new Error(message || "No se pudo iniciar la generación con IA.");
+                }
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder("utf-8");
+                let buffer = "";
+                let completed = false;
+
+                while (true) {
+                    const { value, done } = await reader.read();
+                    buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+
+                    let separatorIndex;
+                    while ((separatorIndex = buffer.indexOf("\n\n")) >= 0) {
+                        const rawEvent = buffer.slice(0, separatorIndex);
+                        buffer = buffer.slice(separatorIndex + 2);
+
+                        const eventName = rawEvent.match(/^event:\s*(.+)$/m)?.[1]?.trim();
+                        const dataLine = rawEvent.match(/^data:\s*(.*)$/m)?.[1];
+                        if (!eventName || dataLine === undefined) continue;
+
+                        const data = decodeBase64Utf8(dataLine.trim());
+                        if (eventName === "status") {
+                            updatePipelineStatus(data);
+                        } else if (eventName === "completed") {
+                            completed = true;
+                        } else if (sectionMap[eventName]) {
+                            appendSection(eventName, data);
+                        }
+                    }
+
+                    if (done) break;
+                }
+
+                if (!completed) {
+                    throw new Error("La generación terminó antes de completarse.");
+                }
+
+                finishPipeline(sectionName);
+            } catch (error) {
+                Swal.fire("Error", error.message || "Falló la generación con IA.", "error");
+            } finally {
+                aiGenerationInProgress = false;
                 setAiButtonsDisabled(false);
-                finishPipeline();
-            });
-            source.onerror = (err) => {
-                console.error("Error SSE:", err);
-                source.close();
-                setAiButtonsDisabled(false);
-                const statusEl = document.getElementById("aiPipelineStatus");
-                if (statusEl) statusEl.classList.add("d-none");
-            };
+                document.getElementById("aiPipelineStatus")?.classList.add("d-none");
+            }
         }
         function decodeBase64Utf8(base64Str) {
             try {
@@ -200,6 +276,15 @@
                         editor.value="";
                 });
         }
+        function clearSection(sectionName){
+            const editorId = sectionMap[sectionName.toLowerCase()];
+            const editor = document.getElementById(editorId);
+            if (editor) {
+                editor.value = "";
+                editor.disabled = false;
+            }
+            updateCompletion();
+        }
         function updatePipelineStatus(message){
             const statusContainer = document.getElementById("aiPipelineStatus");
             const statusText = document.getElementById("aiPipelineStatusText");
@@ -208,15 +293,17 @@
                 statusText.innerText = message;
             }
         }
-        function finishPipeline(){
+        function finishPipeline(sectionName = null){
             const statusContainer = document.getElementById("aiPipelineStatus");
             if (statusContainer) {
                 statusContainer.classList.add("d-none");
             }
             Swal.fire({
                 icon:"success",
-                title:"Análisis completado",
-                text:"La IA terminó de generar el avance programático."
+                title: sectionName ? "Sección generada" : "Análisis completado",
+                text: sectionName
+                    ? "La IA terminó de generar la sección seleccionada."
+                    : "La IA terminó de generar las cinco secciones."
             });
         }
         function initializeProgressSync(){

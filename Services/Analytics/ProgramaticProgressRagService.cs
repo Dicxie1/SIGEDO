@@ -200,17 +200,22 @@ namespace Asistencia.Services.Analytics
             List<LowestAssignmentDto> lowestAssignment,
             TermAnalyticsSummaryDto termAnalytics,
             AcademicTerm term,
-            Stream response)
+            Stream response,
+            ReflectionSection? onlySection = null,
+            string? additionalPrompt = null)
         {
             var chatservice = KernelInstance.GetRequiredService<IChatCompletionService>();
-            ReflectionSection[] sections =
-            {
-                ReflectionSection.DevelopedContents,
-                ReflectionSection.Achievements,
-                ReflectionSection.Weaknesses,
-                ReflectionSection.Recommendations,
-                ReflectionSection.Observations
-            };
+            ReflectionSection[] sections = onlySection.HasValue
+                ? new[] { onlySection.Value }
+                : new[]
+                {
+                    ReflectionSection.DevelopedContents,
+                    ReflectionSection.Achievements,
+                    ReflectionSection.Weaknesses,
+                    ReflectionSection.Recommendations,
+                    ReflectionSection.Observations
+                };
+
             foreach (var section in sections)
             {
                 await SseWriter.SendAsync(response, "status", $"Generando {GetSectionLabel(section)}...");
@@ -225,6 +230,17 @@ namespace Asistencia.Services.Analytics
                 };
 
                 string prompt = CreatePrompt(section, context);
+                if (!string.IsNullOrWhiteSpace(additionalPrompt))
+                {
+                    prompt += $@"
+
+INSTRUCCIONES ADICIONALES DEL DOCENTE:
+{additionalPrompt.Trim()}
+
+Aplica estas instrucciones al redactar la sección actual. Conserva las reglas anteriores,
+mantén el contenido fundamentado en el contexto académico y no inventes datos.";
+                }
+
                 var history = new ChatHistory();
                 history.AddSystemMessage(prompt);
                 await foreach (var chunk in chatservice.GetStreamingChatMessageContentsAsync(history))
