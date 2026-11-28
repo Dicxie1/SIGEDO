@@ -12,10 +12,19 @@
     public class TermUnexaminedReportDto
     {
         public int TermId { get; set; }
+        public TermUnexaminedReportStatus Status { get; set; } = TermUnexaminedReportStatus.Ready;
         public string TermName { get; set; } = string.Empty;
         public string ExamTitle { get; set; } = string.Empty;
         public double ExamMaxPoints { get; set; }
         public int TotalGroupStudents { get; set; }
         public List<UnexaminedStudentDto> UnexaminedStudents { get; set; } = new();
+    }
+
+    public enum TermUnexaminedReportStatus
+    {
+        Ready,
+        TermNotFound,
+        ExamNotConfigured,
+        DataUnavailable
     }
 }

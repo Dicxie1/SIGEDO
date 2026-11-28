@@ -5,6 +5,7 @@ using Asistencia.Models;
 using Asistencia.Models.DTOs;
 using Asistencia.Models.ViewModels;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using System.Reflection.Metadata.Ecma335;
 using System.Text;
 
@@ -14,11 +15,16 @@ public class ReportTermService
 {
     private readonly ApplicationDbContext _context;
     private readonly AttendanceService _attendanceService;
+    private readonly ILogger<ReportTermService> _logger;
 
-    public ReportTermService(ApplicationDbContext context, AttendanceService attendanceService)
+    public ReportTermService(
+        ApplicationDbContext context,
+        AttendanceService attendanceService,
+        ILogger<ReportTermService> logger)
     {
         _context = context;
         _attendanceService = attendanceService;
+        _logger = logger;
     }
 
     public async Task<ProgrammaticProgressViewModel> GetTermProgressAsync(int courseId, int termId)
@@ -583,7 +589,9 @@ public class ReportTermService
     }
     public async Task<TermUnexaminedReportDto> GetUnexaminedStudentsByTermAsync(int termId)
     {
-        var termData = await _context.AcademicTerms
+        try
+        {
+            var termData = await _context.AcademicTerms
             .AsNoTracking()
             .Where(t => t.TermId == termId)
             .Select(t => new
@@ -611,7 +619,7 @@ public class ReportTermService
                         a.MaxPoints,
                         Grades = a.Grades.Select(g => new { g.Enrollment!.StudentId, g.Score }).ToList()
                     }).ToList(),
-                    CourseStudents = t.Course != null
+                CourseStudents = t.Course != null
                         ? t.Course.Enrollments.Select(e => new
                         {
                             e.EnrollmentId,
@@ -626,47 +634,80 @@ public class ReportTermService
                                 FullName = $"{g.Enrollment!.Student!.Name ?? "N/N"} {g.Enrollment.Student.LastName}"
                             }).Distinct().ToList()
             }).FirstOrDefaultAsync();
-        if (termData == null || termData.Exam == null) return null!;
-        var allStudents = termData.CourseStudents
-            .DistinctBy(s => s.StudenCode)
-            .ToList();
-           
-        var examinedIds = termData.Exam.ExamineStudentIds.ToHashSet();
-        var unexaminedList = new List<UnexaminedStudentDto>();
-        foreach (var student in allStudents)
-        {
-            if (!examinedIds.Contains(student.StudenCode))
+            if (termData == null)
             {
-                double pointsEarned = 0;
-                int completedCount = 0;
-                foreach (var task in termData.AccumulatedTask)
+                return new TermUnexaminedReportDto
                 {
-                    var grade = task.Grades.FirstOrDefault(g => g.StudentId == student.StudenCode);
-                    if (grade?.Score != null)
-                    {
-                        pointsEarned += grade.Score.Value;
-                        completedCount++;
-                    }
-                }
-                unexaminedList.Add(new UnexaminedStudentDto
-                {
-                    StudentId = student.StudenCode,
-                    Code = student.EnrollmentId,
-                    StudentName = student.FullName,
-                    AccumulatedPointsEarned = Math.Round(pointsEarned, 2),
-                    CompletedAssignmentsCount = completedCount
-                });
+                    TermId = termId,
+                    Status = TermUnexaminedReportStatus.TermNotFound
+                };
             }
+
+            var allStudents = termData.CourseStudents
+                .DistinctBy(s => s.StudenCode)
+                .ToList();
+
+            if (termData.Exam == null)
+            {
+                return new TermUnexaminedReportDto
+                {
+                    TermId = termData.TermId,
+                    TermName = termData.Name,
+                    TotalGroupStudents = allStudents.Count,
+                    Status = TermUnexaminedReportStatus.ExamNotConfigured
+                };
+            }
+
+            var examinedIds = termData.Exam.ExamineStudentIds.ToHashSet();
+            var unexaminedList = new List<UnexaminedStudentDto>();
+            foreach (var student in allStudents)
+            {
+                if (!examinedIds.Contains(student.StudenCode))
+                {
+                    double pointsEarned = 0;
+                    int completedCount = 0;
+                    foreach (var task in termData.AccumulatedTask)
+                    {
+                        var grade = task.Grades.FirstOrDefault(g => g.StudentId == student.StudenCode);
+                        if (grade?.Score != null)
+                        {
+                            pointsEarned += grade.Score.Value;
+                            completedCount++;
+                        }
+                    }
+                    unexaminedList.Add(new UnexaminedStudentDto
+                    {
+                        StudentId = student.StudenCode,
+                        Code = student.EnrollmentId,
+                        StudentName = student.FullName,
+                        AccumulatedPointsEarned = Math.Round(pointsEarned, 2),
+                        CompletedAssignmentsCount = completedCount
+                    });
+                }
+            }
+            return new TermUnexaminedReportDto
+            {
+                TermId = termData.TermId,
+                TermName = termData.Name,
+                ExamTitle = termData.Exam.Title,
+                ExamMaxPoints = termData.Exam.MaxPoints,
+                TotalGroupStudents = allStudents.Count,
+                UnexaminedStudents = unexaminedList.OrderBy(u => u.StudentName).ToList()
+            };
         }
-        return new TermUnexaminedReportDto
+        catch (OperationCanceledException)
         {
-            TermId = termData.TermId,
-            TermName = termData.Name,
-            ExamTitle = termData.Exam.Title,
-            ExamMaxPoints = termData.Exam.MaxPoints,
-            TotalGroupStudents = allStudents.Count,
-            UnexaminedStudents = unexaminedList.OrderBy(u => u.StudentName).ToList()
-        };
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to retrieve students without an exam grade for term {TermId}.", termId);
+            return new TermUnexaminedReportDto
+            {
+                TermId = termId,
+                Status = TermUnexaminedReportStatus.DataUnavailable
+            };
+        }
     }
     public async Task<List<LowestAssignmentDto>> GetLowesAssigmentsByTermAsybc( 
         int termId,

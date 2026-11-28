@@ -554,9 +554,29 @@ CONTEXTO ACADÉMICO:
         }
         public string GetUnexaminedStudentCourseByTermContet(TermUnexaminedReportDto report)
         {
-            if (report == null || !report.UnexaminedStudents.Any())
+            if (report == null)
             {
-                return $"### ✅ Asistencia Completa\n*Todos los estudiantes inscritos realizaron la evaluación **{report?.ExamTitle ?? "Examen"}** en el {report?.TermName}.*";
+                return "### ⚠️ Datos no disponibles\nNo se pudo obtener el reporte de estudiantes sin examen.";
+            }
+
+            switch (report.Status)
+            {
+                case TermUnexaminedReportStatus.TermNotFound:
+                    return "### ⚠️ Corte no encontrado\nNo se encontró el corte académico solicitado.";
+                case TermUnexaminedReportStatus.ExamNotConfigured:
+                    return $"### ℹ️ Examen no configurado\nNo hay un examen configurado para el corte **{report.TermName}**.";
+                case TermUnexaminedReportStatus.DataUnavailable:
+                    return $"### ⚠️ Datos no disponibles\nNo se pudieron consultar los datos del examen para el corte **{report.TermName}**. Verifica el informe antes de interpretarlo.";
+            }
+
+            if (report.TotalGroupStudents == 0)
+            {
+                return $"### ℹ️ Sin estudiantes inscritos\nNo hay estudiantes registrados en el grupo del corte **{report.TermName}**.";
+            }
+
+            if (!report.UnexaminedStudents.Any())
+            {
+                return $"### ✅ Evaluación registrada para todo el grupo\nTodos los estudiantes inscritos realizaron la evaluación **{report.ExamTitle}** en el {report.TermName}.";
             }
             StringBuilder sb = new StringBuilder();
             sb.AppendLine($"## 📋 Reporte de Estudiantes No Examinados");
