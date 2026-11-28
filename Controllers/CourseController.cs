@@ -867,7 +867,7 @@ public class CourseController : Controller
                 if (totalHorasCurso > 0) porcentajeAsistencia = Math.Round((totalHorasAsistidas / totalHorasCurso) * 100, 2);
             }
 
-            // 2. RECUPERAR TODOS LOS CORTES DINÁMICOS
+            // Los rangos de fecha de cada corte permiten agrupar las sesiones de asistencia.
             var cortesAcademicos = await _context.AcademicTerms
                 .Where(at => at.CourseId == courseid)
                 .Include(at => at.Assignments)
@@ -875,6 +875,61 @@ public class CourseController : Controller
                 .OrderBy(at => at.TermId)
                 .ToListAsync();
 
+            var attendanceSessions = detallesAsistencia
+                .OrderByDescending(detail => detail.Attendance!.Date)
+                .Select(detail =>
+                {
+                    var statusCode = (detail.Status ?? string.Empty).Trim().ToUpperInvariant();
+                    var sessionDate = detail.Attendance!.Date;
+                    var academicTerm = cortesAcademicos.FirstOrDefault(term =>
+                        sessionDate >= DateOnly.FromDateTime(term.StartDate) &&
+                        sessionDate <= DateOnly.FromDateTime(term.EndDate));
+                    var (statusLabel, statusKey) = statusCode switch
+                    {
+                        "P" or "PRESENTE" or "PRESENT" => ("Presente", "present"),
+                        "A" or "AUSENTE" or "ABSENT" => ("Ausente", "absent"),
+                        "J" or "JUSTIFICADO" or "EXCUSED" => ("Justificada", "justified"),
+                        "T" or "L" or "TARDANZA" or "LATE" => ("Tardanza", "late"),
+                        _ => ("Ausente", "absent")
+                    };
+
+                    return new
+                    {
+                        date = sessionDate.ToString("dd/MM/yyyy"),
+                        topic = detail.Attendance.Topic,
+                        status = statusLabel,
+                        statusKey,
+                        termId = academicTerm?.TermId.ToString() ?? "none",
+                        termName = academicTerm?.Name ?? "Sin parcial",
+                        observation = string.IsNullOrWhiteSpace(detail.Observation) ? "Sin registro" : detail.Observation
+                    };
+                })
+                .ToList();
+
+            var attendanceSummary = new
+            {
+                totalSessions = attendanceSessions.Count,
+                present = attendanceSessions.Count(session => session.statusKey == "present" || session.statusKey == "late"),
+                absent = attendanceSessions.Count(session => session.statusKey == "absent"),
+                justified = attendanceSessions.Count(session => session.statusKey == "justified"),
+                late = attendanceSessions.Count(session => session.statusKey == "late")
+            };
+
+            var attendanceByTerm = attendanceSessions
+                .GroupBy(session => new { session.termId, session.termName })
+                .Select(group => new
+                {
+                    termId = group.Key.termId,
+                    termName = group.Key.termName,
+                    totalSessions = group.Count(),
+                    present = group.Count(session => session.statusKey == "present" || session.statusKey == "late"),
+                    absent = group.Count(session => session.statusKey == "absent"),
+                    justified = group.Count(session => session.statusKey == "justified"),
+                    percentage = group.Count() == 0 ? 0 : Math.Round((decimal)group.Count(session => session.statusKey == "present" || session.statusKey == "late") / group.Count() * 100, 2)
+                })
+                .ToList();
+
+            // 2. RECUPERAR TODOS LOS CORTES DINÁMICOS
             // 3. PROCESAR CORTES EN UN CICLO DINÁMICO
 
             int cantidadCortes = cortesAcademicos.Count;
@@ -927,6 +982,9 @@ public class CourseController : Controller
             var responseData = new
             {
                 porcentajeAsistencia = porcentajeAsistencia,
+                attendanceSummary,
+                attendanceSessions,
+                attendanceByTerm,
                 notaFinal = notaFinalGlobal,
                 cortes = listaCortesProcesados // Array dinámico de N cortes
             };
