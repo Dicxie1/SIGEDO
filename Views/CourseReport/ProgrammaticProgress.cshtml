@@ -222,8 +222,6 @@
         function initializeProgressSync(){
             const range = document.getElementById("progressRange");
             const input = document.getElementById("progressValue");
-            const footerBar = document.getElementById("footerOverallBar");
-            const footerText = document.getElementById("footerOverallText");
 
             function syncProgress(val){
                 let num = parseFloat(val);
@@ -231,8 +229,6 @@
                 num = Math.max(0, Math.min(100, num));
                 if (range) range.value = num;
                 if (input) input.value = num;
-                if (footerBar) footerBar.style.width = num + "%";
-                if (footerText) footerText.innerText = num + "%";
             }
 
             if (range) range.addEventListener("input", e => syncProgress(e.target.value));
