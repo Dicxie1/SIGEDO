@@ -458,4 +458,166 @@ function saveTermChanges(){
             }
         });
     }
+async function editAssignment(assignmentId){
+
+    const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+    const btnSave = document.getElementById('btnSaveAssignment');
+    const originalOnClick = btnSave.getAttribute('onclick');
+    const originalText = btnSave.innerHTML;
+    const originalClass = btnSave.className;
+    btnSave.disabled = true;
+    btnSave.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Cargando...';
+        try {
+            // 3. Obtener datos de la asignación
+            const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+            const response = await fetch(`/Assigment/GetAssignmentById/${assignmentId}`, {
+                method: 'GET',
+                headers: {
+                    'RequestVerificationToken': token
+                }
+            });
+
+            if (!response.ok) {
+                throw new Error('No se pudo cargar la asignación');
+            }
+
+            const result = await response.json();
+
+            if (!result.success) {
+                throw new Error(result.message || 'Error al cargar datos');
+            }
+
+            const assignment = result.data;
+
+            // 4. Configurar modal según tipo (examen o acumulado)
+            const titleEl = document.getElementById('modalTitle');
+            const alertEl = document.getElementById('typeAlert');
+            const alertTitle = document.getElementById('alertTitle');
+            const alertDesc = document.getElementById('alertDesc');
+            const alertIcon = document.getElementById('alertIcon');
+
+            if (assignment.isExam) {
+                titleEl.innerText = "Editar Examen";
+                alertEl.className = "alert alert-danger d-flex align-items-center mb-4";
+                alertTitle.innerText = "Nota de Examen";
+                alertDesc.innerText = `Este examen vale ${assignment.maxPoints} puntos.`;
+                alertIcon.className = "fas fa-file-signature fa-lg me-3";
+                btnSave.className = "btn btn-danger px-4 rounded-pill";
+            } else {
+                titleEl.innerText = "Editar Tarea";
+                alertEl.className = "alert alert-primary d-flex align-items-center mb-4";
+                alertTitle.innerText = "Acumulado";
+                alertDesc.innerText = "Esta actividad forma parte del acumulado.";
+                alertIcon.className = "fas fa-layer-group fa-lg me-3";
+                btnSave.className = "btn btn-primary px-4 rounded-pill";
+            }
+
+            // 5. Cargar datos en el formulario
+            document.getElementById('assignmentId').value = assignment.assignmentId;
+            document.getElementById('termId').value = assignment.termId;
+            document.getElementById('isExam').value = assignment.isExam;
+            document.getElementById('taskTitle').value = assignment.title;
+            document.getElementById('maxPoints').value = assignment.maxPoints;
+            document.getElementById('dueDate').value = assignment.dueDate ? assignment.dueDate.split('T')[0] : '';
+            document.getElementById('description').value = assignment.description || '';
+
+            // 6. Cambiar el onclick del botón para usar la función de edición
+            btnSave.setAttribute('onclick', 'saveAssignmentEdit()');
+
+            // 7. Abrir modal
+            const modal = new bootstrap.Modal(document.getElementById('assignmentModal'));
+            modal.show();
+
+        } catch (error) {
+            Swal.fire('Error', error.message, 'error');
+        } finally {
+            // Restaurar botón
+            btnSave.disabled = false;
+            btnSave.innerHTML = originalText;
+            btnSave.className = originalClass;
+        }
+}
+    async function saveAssignmentEdit() {
+        const btnSave = document.getElementById('btnSaveAssignment');
+        const originalText = btnSave.innerHTML;
+        const originalClass = btnSave.className;
+
+        // Obtener valores
+        const assignmentId = document.getElementById('assignmentId').value;
+        const termId = document.getElementById('termId').value;
+        const isExam = document.getElementById('isExam').value === 'true';
+        const title = document.getElementById('taskTitle').value.trim();
+        const maxPoints = document.getElementById('maxPoints').value;
+        const dueDate = document.getElementById('dueDate').value;
+        const description = document.getElementById('description').value;
+
+        // Validaciones
+        if (!title) {
+            return Swal.fire('Campo requerido', 'Debes escribir un título para la actividad.', 'warning');
+        }
+        if (!maxPoints || maxPoints <= 0) {
+            return Swal.fire('Error', 'El puntaje debe ser mayor a 0.', 'warning');
+        }
+
+        // Preparar payload
+        const data = {
+            AssignmentId: parseInt(assignmentId),
+            TermId: parseInt(termId),
+            Title: title,
+            MaxPoints: parseFloat(maxPoints),
+            IsExam: isExam,
+            DueDate: dueDate || null,
+            Description: description
+        };
+
+        // Token
+        const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+        // Mostrar loading
+        btnSave.disabled = true;
+        btnSave.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Guardando...';
+
+        try {
+            const response = await fetch(`/Course/${@Model.CourseId}/UpdateAssigment`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': token
+                },
+                body: JSON.stringify(data)
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                // Cerrar modal
+                const modalEl = document.getElementById('assignmentModal');
+                const modal = bootstrap.Modal.getInstance(modalEl);
+                modal.hide();
+
+                // Restaurar onclick original del botón
+                btnSave.setAttribute('onclick', 'saveAssignment()');
+
+                // Mostrar éxito
+                Swal.fire({
+                    title: '¡Actualizado!',
+                    text: 'La asignación ha sido actualizada correctamente.',
+                    icon: 'success',
+                    timer: 1500,
+                    showConfirmButton: false
+                }).then(() => {
+                    location.reload();
+                });
+            } else {
+                Swal.fire('Error', result.message, 'error');
+            }
+        } catch (error) {
+            console.error(error);
+            Swal.fire('Error', 'No se pudo conectar con el servidor', 'error');
+        } finally {
+            btnSave.disabled = false;
+            btnSave.innerHTML = originalText;
+            btnSave.className = originalClass;
+        }
+    }
 </script>

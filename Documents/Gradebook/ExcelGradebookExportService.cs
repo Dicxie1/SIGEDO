@@ -134,9 +134,10 @@ public class ExcelGradeBookDocument : IGradebookExportService
             var gradesDict = enrollment?.Grades.ToDictionary(g => g.AssignmentId, g => g.Score);
             int col = 4;
             double finalGradeAccumulator = 0;
-
+            int termsParcial = 0;
             foreach (var term in terms)
             {
+                termsParcial++;
                 double termSum = 0;
                 foreach (var task in term.Assignments)
                 {
@@ -162,11 +163,11 @@ public class ExcelGradeBookDocument : IGradebookExportService
 
             // Nota Final
             var finalCell = ws.Cell(row, col);
-            finalCell.Value = finalGradeAccumulator;
+            finalCell.Value = finalGradeAccumulator / termsParcial;
             finalCell.Style.Font.Bold = true;
             finalCell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
 
-            if (finalGradeAccumulator < 60) {
+            if ((finalGradeAccumulator / termsParcial) < 60) {
                 finalCell.Style.Fill.BackgroundColor = XLColor.FromHtml("#dc3545");
                 finalCell.Style.Font.FontColor = XLColor.White;
             } else {

@@ -1,0 +1,47 @@
+﻿@model Asistencia.Models.ViewModels.ProgrammaticProgressViewModel
+<div class="card border-0 shadow-sm mt-2">
+    <div class="card-body">
+        <div class="row align-items-center">
+            <!-- Estado -->
+            <div class="col-lg-6">
+                <div class="d-flex align-items-center">
+                    <div class="me-3">
+                        <span id="footerStatusBadge" class="badge @(Model.Status == Asistencia.Models.ProgressStatus.Draft ? "bg-warning" : "bg-success") rounded-circle p-3">
+                            <i id="footerStatusIcon" class="fas @(Model.Status == Asistencia.Models.ProgressStatus.Draft ? "fa-pen" : "fa-check")"></i>
+                        </span>
+                    </div>
+                    <div>
+                        <h6 class="fw-bold mb-1">
+                            Estado del Informe
+                        </h6>
+                        <small id="footerStatusText" class="text-muted">
+                            @(Model.Status == Asistencia.Models.ProgressStatus.Draft
+                                ? "Borrador pendiente de completar o guardar."
+                                : "Todos los apartados obligatorios fueron completados.")
+                        </small>
+                    </div>
+                </div>
+            </div>
+            <!-- Botones -->
+            <div class="col-lg-6">
+                <div class="d-flex justify-content-lg-end gap-2 flex-wrap">
+                    <a asp-action="Details" asp-controller="Course" asp-route-courseid="@ViewBag.CourseId"
+                       class="btn btn-outline-secondary">
+                        <i class="fas fa-arrow-left me-2"></i>
+                        Regresar
+                    </a>
+                    <button id="btnSaveProgress" type="button"
+                            class="btn btn-outline-primary">
+                        <i class="fas fa-floppy-disk me-2"></i>
+                        Guardar
+                    </button>
+                    <button onclick="abrirVistaPreviaPDF()" type="button"
+                            class="btn btn-outline-danger">
+                        <i class="fas fa-file-pdf me-2"></i>
+                        Vista PDF
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

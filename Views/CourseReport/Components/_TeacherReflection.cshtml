@@ -1,0 +1,211 @@
+﻿@model Asistencia.Models.ViewModels.ProgrammaticProgressViewModel
+@using Asistencia.Models.ViewModels
+<div class="card border-0 shadow-sm mb-2">
+
+    <div class="card-header p-4 d-flex flex-column gap-3 bg-white">
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>
+                <h5 class="fw-bold mb-1">
+                    <i class="fas fa-pen-nib text-primary me-2"></i>
+                    Descripcion
+                </h5>
+                <small class="text-muted">
+                    Analice los resultados cuantitativos y documente la experiencia del corte académico.
+                </small>
+            </div>
+            <div class="text-end">
+                <span class="badge bg-primary-subtle text-primary">
+                    <span id="completionPercent">
+                        0%
+                    </span>
+                    Completado
+                </span>
+            </div>
+        </div>
+    </div>
+    <div class="card-body">
+        <!-- Barra -->
+        <div class="row align-items-center justify-content-center">
+            <div class="col-12 col-md-12">
+                <div class="mb-2">
+                    <div class="progress" style="height:10px;">
+                        <div id="reflectionProgress"
+                             class="progress-bar"
+                             style="width:0%">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- Rich-Text Edit -->
+            <div class="p-3 rounded-2 border bg-light d-flex flex-column gap-2">
+                <div class="d-flex flex-wrap aling-items-center justify-content-between gap-2">
+                    <label>
+                        <i class="fas fa-wand-magic-sparkles text-primary"></i>
+                        <span>Información base para generar el informe</span>
+                    </label>
+                    <span class="text-secondary" style="font-size: 0.75rem;">Se usará como instrucción general para las cinco secciones del avance programático.</span>
+                </div>
+                <div class="border rounded-2 overflow-hidden bg-white rte-wrapper">
+                    <div id="txtPrompt"></div>
+                </div>
+                <div class="row">
+                    <div class="col-10 col-md-10">
+                        <div id="aiPipelineStatus" class="small text-muted d-none mt-2">
+                        <span class="spinner-border spinner-border-sm text-primary me-1" role="status"></span>
+                        <span id="aiPipelineStatusText">Iniciando análisis con IA...</span>
+                    </div>
+                    </div>
+                    <div class="col-10 col-md-2 d-flex justify-content-end">
+                        <button type="button" id="btnGenerateAllAi" class="btn btn-outline-primary btn-generate-ai" data-action="generate-all">
+                            <i class="fas fa-wand-magic-sparkles"></i> <span class="d-none d-md-inline">Generar</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+         <div class="row mt-3">
+             <div class="col">
+                    <div class="input-group mb-3">
+                        <label class="input-group-text" for="TheoreticalHours">Horas Teóricas</label>
+                        <input class="form-control" type="number" min="0" id="TheoreticalHours" name="TheoreticalHours" value="@Model.TheoreticalHours" />
+                    </div>
+                    <div class="input-group mb-3">
+                        <label class="input-group-text" for="PracticalHours">Horas Prácticas</label>
+                        <input class="form-control" type="number" min="0" id="PracticalHours" name="PracticalHours" value="@Model.PracticalHours" />
+                    </div>
+                    @* Cumplimiento de avnace programático*@
+                    <div class="border rounded-2 p-3 bg-while d-flex flex-column gap-2">
+                        <div class="d-flex align-items-center justify-content-between gap-2">
+                            <label for="cumplimientoNumber" class="fw-medium text-secondary small mb-0 d-flex align-items-center gap-2">
+                                <i class="fa-solid fa-arrow-trend-up text-primary"></i>
+                                <span>Cumplimiento Programático</span>
+                            </label>
+                            <div class="input-group" style="width: 110px;">
+                                <input type="number"
+                                    min="0"
+                                    max="100"
+                                    class="form-control"
+                                    id="progressValue"
+                                    value="@Model.OverallProgress">
+                                <span class="input-group-text">
+                                    %
+                                </span>
+                            </div>
+                        </div>
+                        <input type="range"
+                           min="0"
+                           max="100"
+                           class="form-range"
+                           id="progressRange"
+                           value="@Model.OverallProgress">
+                    </div>
+             </div>
+             <div class="col-12 col-md-6">
+                    @await Html.PartialAsync("Components/_ReflectionCard",
+         new ReflectionCardViewModel
+         {
+             Title = "Contenidos desarrollados",
+             Icon = "fas fa-book-open",
+             Color = "primary",
+             Placeholder = "Describa los contenidos realmente desarrollados durante este corte académico.",
+             PropertyName = "DevelopedContents",
+             Value = Model.DevelopedContents
+         })
+             </div>
+
+         </div>
+
+
+        <div class="row">
+            <div class="col-12 col-md-6 col-lg-6">
+
+                @await Html.PartialAsync("Components/_ReflectionCard",
+           new ReflectionCardViewModel
+           {
+               Title = "Logros",
+               Icon = "fas fa-award",
+               Color = "success",
+               Placeholder = "Describa los principales logros alcanzados durante el desarrollo de la asignatura.",
+               PropertyName = "Achievements",
+               Value = Model.Achievements
+           })
+            </div>
+
+            <div class="col-lg-6">
+                @await Html.PartialAsync("Components/_ReflectionCard",
+            new ReflectionCardViewModel
+            {
+                Title = "Limitaciones",
+                Icon = "fas fa-triangle-exclamation",
+                Color = "danger",
+                Placeholder = "Describa las principales dificultades o limitaciones encontradas.",
+                PropertyName = "Limitations",
+                Value = Model.Limitations
+            })
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-lg-6">
+                @await Html.PartialAsync("Components/_ReflectionCard",
+            new ReflectionCardViewModel
+            {
+                Title = "Recomendaciones",
+                Icon = "fas fa-lightbulb",
+                Color = "warning",
+                Placeholder = "Proponga acciones concretas para mejorar el proceso de enseñanza-aprendizaje.",
+                PropertyName = "Suggestions",
+                Value = Model.Suggestions
+            })
+            </div>
+            <div class="col-lg-6">
+                @await Html.PartialAsync("Components/_ReflectionCard",
+             new ReflectionCardViewModel
+             {
+                 Title = "Observaciones metodológicas",
+                 Icon = "fas fa-arrows-rotate",
+                 Color = "info",
+                 Placeholder = "Reflexione sobre los ajustes metodológicos que implementará en el siguiente corte académico.",
+                 PropertyName = "MethodologicalAdjustments",
+                 Value = Model.MethodologicalAdjustments
+             })
+
+            </div>
+        </div>
+        <!--Modal-->
+        <div class="modal fade"
+            id="editorModal"
+            tabindex="-1">
+            <div class="modal-dialog modal-fullscreen">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="editorTitle"> </h5>
+                        <button class="btn-close"
+                            data-bs-dismiss="modal">
+                        </button>
+                    </div>
+                    <div class="modal-body">
+                        <textarea id="fullscreenEditor"
+                            class="form-control h-100"
+                            style="resize:none;font-size:1rem;"></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <small class="me-auto text-muted">
+                            Editor de pantalla completa
+                        </small>
+                        <button class="btn btn-secondary"
+                                data-bs-dismiss="modal">
+                            Cancelar
+                        </button>
+                        <button class="btn btn-primary"
+                                id="btnSaveEditor">
+                            <i class="fas fa-save me-2"></i>
+                            Aplicar cambios
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

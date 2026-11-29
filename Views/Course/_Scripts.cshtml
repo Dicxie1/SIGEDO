@@ -98,6 +98,7 @@ function quitarEstudiante(e,id) {
             return;
         }
         const courseId = $('input[name="CourseId"]').val();
+        const enrollDateVal = document.getElementById('enrollDate')?.value;
         const studentsCode = Array.from( selectedStudents.keys() );
         $.ajax({
             url: '/Course/EnrollStudents',
@@ -108,7 +109,8 @@ function quitarEstudiante(e,id) {
             },
             data: JSON.stringify({
                 CourseId: parseInt(courseId),
-                Students: studentsCode
+                Students: studentsCode,
+                EnrollmentDate: enrollDateVal || null
             }),
             success: function (res) {
                 // ⚠ TODOS duplicados
@@ -118,9 +120,8 @@ function quitarEstudiante(e,id) {
                         text: res.message
                     }).then(()=>{
                         limpiarSeleccion();
-                        recargarTablaMatriculados();
-                        
                     });
+                    return;
                 }
                 // ✅ éxito (total o parcial)
                 if (res.success) {
@@ -128,18 +129,21 @@ function quitarEstudiante(e,id) {
                     if(res.duplicados && res.duplicados.length > 0) {
                         mensaje += '\n\nYa estaban matriculados:\n' + res.duplicados.join(', ');
                     }
+                    const modalEl = document.getElementById('enrollModal');
+                    const modal = bootstrap.Modal.getInstance(modalEl);
+                    if (modal) modal.hide();
+
                     Swal.fire({
                         icon: 'success',
-                        text: mensaje
+                        text: mensaje,
+                        timer: 1500,
+                        showConfirmButton: false
                     }).then(()=>{
                         limpiarSeleccion();
-                        recargarTablaMatriculados();
-                        // cerrar modal solo en éxito
-                        const modal = bootstrap.Modal.getInstance(
-                            document.getElementById('enrollModal')
-                        );   
+                        const url = new URL(window.location.href);
+                        url.searchParams.set('activeTab', 'enrolledstudents-tab');
+                        window.location.href = url.toString();
                     });
-                    actualizarContador();
                     return;
                 }
                 // ❌ cualquier otro error
@@ -159,8 +163,10 @@ function limpiarSeleccion() {
         $('#searchStudent').val(null).trigger('change');
     } 
     function recargarTablaMatriculados() {
-        const courseId = $('#studentsRegister').data('idcourse');
-        $('#studentsRegister').load(
+        const tbody = $('#studentsRegister');
+        if (!tbody.length) return;
+        const courseId = tbody.data('idcourse');
+        tbody.load(
             `/Course/EnrolledStudentsRows?courseId=${courseId}`, function(){
                 actualizarContador();
             }
@@ -168,13 +174,99 @@ function limpiarSeleccion() {
     }
     function actualizarContador() {
         const tbody = document.getElementById('studentsRegister');
-        const total = tbody.querySelectorAll('tr').length;
         const enrolleds = document.getElementById('enrolleds');
+        if (!tbody || !enrolleds) return;
+        const total = tbody.querySelectorAll('tr').length;
         enrolleds.textContent = 
             total === 1
                 ? `${total} estudiante`
                 : `${total} estudiantes`;
     }
+
+    function toggleWithdrawField() {
+        const statusVal = document.getElementById('manageEnrollmentStatus')?.value;
+        const withdrawGroup = document.getElementById('manageWithdrawGroup');
+        const withdrawInput = document.getElementById('manageWithdrawDate');
+        if (!withdrawGroup) return;
+
+        const isWithdrawn = statusVal === '2' || statusVal === '3';
+        withdrawGroup.classList.toggle('d-none', !isWithdrawn);
+        if (isWithdrawn && withdrawInput && !withdrawInput.value) {
+            withdrawInput.value = new Date().toISOString().split('T')[0];
+        }
+    }
+
+    function openManageEnrollmentModal(data) {
+        document.getElementById('manageEnrollmentId').value = data.enrollmentId;
+        document.getElementById('manageCourseId').value = data.courseId;
+        document.getElementById('manageStudentLabel').innerText = `${data.studentId} - ${data.studentName}`;
+        document.getElementById('manageEnrollmentStatus').value = data.status;
+        document.getElementById('manageEnrollmentDate').value = data.enrollmentDate || '';
+        document.getElementById('manageWithdrawDate').value = data.withdrawDate || '';
+        toggleWithdrawField();
+
+        const modalEl = document.getElementById('modalManageEnrollment');
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+
+    document.getElementById('manageEnrollmentStatus')?.addEventListener('change', toggleWithdrawField);
+
+    document.getElementById('btnSaveEnrollmentManage')?.addEventListener('click', async function () {
+        const btn = this;
+        const enrollmentId = parseInt(document.getElementById('manageEnrollmentId').value);
+        const courseId = parseInt(document.getElementById('manageCourseId').value);
+        const status = parseInt(document.getElementById('manageEnrollmentStatus').value);
+        const enrollmentDate = document.getElementById('manageEnrollmentDate').value;
+        const withdrawDate = document.getElementById('manageWithdrawDate').value;
+
+        if (!enrollmentDate) {
+            Swal.fire('Campo requerido', 'Debes seleccionar la fecha de matrícula.', 'warning');
+            return;
+        }
+
+        const payload = {
+            EnrollmentId: enrollmentId,
+            CourseId: courseId,
+            Status: status,
+            EnrollmentDate: enrollmentDate,
+            WithdrawDate: (status === 2 || status === 3) && withdrawDate ? withdrawDate : null
+        };
+
+        const originalHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Guardando...';
+
+        try {
+            const response = await fetch('/Course/UpdateEnrollment', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const res = await response.json();
+            if (!response.ok || !res.success) {
+                throw new Error(res.message || 'No se pudo actualizar la matrícula.');
+            }
+
+            const modalEl = document.getElementById('modalManageEnrollment');
+            bootstrap.Modal.getInstance(modalEl)?.hide();
+
+            Swal.fire({
+                icon: 'success',
+                text: res.message,
+                timer: 1400,
+                showConfirmButton: false
+            }).then(() => {
+                const url = new URL(window.location.href);
+                url.searchParams.set('activeTab', 'enrolledstudents-tab');
+                window.location.href = url.toString();
+            });
+        } catch (err) {
+            Swal.fire('Error', err.message, 'error');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+        }
+    });
     function getSessionHours(){
         const val = document.getElementById('sessionHours').value;
         return parseFloat(val) || 5;
@@ -585,8 +677,36 @@ function limpiarSeleccion() {
     }
 
     document.addEventListener('DOMContentLoaded', function(){
+        
         // 1. Leer los parámetros de la URL
         const urlParams = new URLSearchParams(window.location.search);
+        const chatInput = document.getElementById("chatInput");
+        const modeAnalyze = document.getElementById("modeAnalyze");
+        const modeCreate = document.getElementById("modeCreate");
+        const suggestionsAnalyze = document.getElementById("suggestionsAnalyze");
+        const suggestionsCreate = document.getElementById("suggestionsCreate");
+        const courseId = "@Model.CourseId";
+
+
+        function toggleMode() {
+            if (modeAnalyze.checked) {
+                // Configurar para Análisis
+                chatInput.placeholder = "Consulte sobre alumnos, calificaciones o asistencia...";
+                suggestionsAnalyze.classList.remove("d-none");
+                suggestionsCreate.classList.add("d-none");
+            } else if (modeCreate.checked) {
+                // Configurar para Creación de Contenido
+                chatInput.placeholder = "Ej: Escribe un plan de clase sobre [Tema] o crea preguntas de evaluación...";
+                suggestionsCreate.classList.remove("d-none");
+                suggestionsAnalyze.classList.add("d-none");
+            }
+        }
+
+        modeAnalyze.addEventListener("change", toggleMode);
+        modeCreate.addEventListener("change", toggleMode);
+        
+        toggleMode();
+
         const tabId = urlParams.get('activeTab');
         if (tabId) {
             // Buscamos el botón del tab por su ID
@@ -684,6 +804,221 @@ function limpiarSeleccion() {
                 }
             }
         });
+        /* =========================================
+            CHAT AI
+        ============================================= */
+        const chatForm = document.getElementById("chatForm");
+        const btnSendChat = document.getElementById("btnSendChat");
+        const chatMessage = document.getElementById("chatMessage");
+        const btnClearChat = document.getElementById("btnClearChat");
+
+         // Mensaje inicial por defecto
+         const welcomeMessageHtml = `
+             <div class="d-flex align-self-start gap-2 max-w-75 welcome-bubble">
+                 <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm" style="width:35px; height:35px;">
+                     <i class="fas fa-robot"></i>
+                 </div>
+                 <div class="bg-white text-dark p-3 rounded-4 shadow-sm border border-light">
+                     <p class="mb-0 fw-semibold">Hola! Estimada/o Docente! ✋</p>
+                     <p class="mb-0 mt-1 small text-secondary">Soy su asistente inteligente. Puedo responder a preguntas sobre el curso <strong>@Model.CourseName</strong>.</p>
+                 </div>
+             </div>
+            `;
+        function scrollToBottom() {
+            chatMessage.scrollTop = chatMessage.scrollHeight;
+        }
+        const iachatTab = document.getElementById("iachat-tab");
+        if (iachatTab) {
+            iachatTab.addEventListener("shown.bs.tab", function () {
+                loadChatHistory();
+            });
+        }
+
+        async function loadChatHistory() {
+            try {
+                const response = await fetch(`/Course/${courseId}/ChatHistory`);
+                if (response.ok) {
+                    const messages = await response.json();
+                    // Reiniciar el contenedor de mensajes
+                    chatMessage.innerHTML = welcomeMessageHtml;
+
+                    messages.forEach(msg => {
+                    appendMessageBubble(msg.role, msg.content);
+                    });
+
+                    scrollToBottom();
+                }
+            } catch (error) {
+                console.error("Error cargando el historial de chat:", error);
+            }
+        }
+
+    function appendMessageBubble(role, content) {
+        const isUser = role.toLowerCase() === "user";
+        const bubbleWrapper = document.createElement("div");
+        bubbleWrapper.className = isUser
+            ? "d-flex align-self-end gap-2 max-w-75 flex-row-reverse ms-auto"
+            : "d-flex align-self-start gap-2 max-w-75";
+
+        const iconHtml = isUser
+            ? `<div class="bg-secondary text-white rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm" style="width:35px; height:35px;"><i class="fas fa-user"></i></div>`
+            : `<div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm" style="width:35px; height:35px;"><i class="fas fa-robot"></i></div>`;
+
+        // Renderizar Markdown con la biblioteca 'marked' (que ya está disponible en _Layout)
+        const renderedContent = isUser ? escapeHtml(content) : marked.parse(content);
+        const bubbleBg = isUser ? "bg-primary text-white" : "bg-white text-dark border border-light";
+
+        bubbleWrapper.innerHTML = `
+            ${iconHtml}
+            <div class="${bubbleBg} p-3 rounded-4 shadow-sm" style="word-break: break-word;">
+            <div class="mb-0">${renderedContent}</div>
+            </div>
+        `;
+        chatMessage.appendChild(bubbleWrapper);
+    }
+    
+    function escapeHtml(text) {
+        return text
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+     // Selección de sugerencias
+     document.addEventListener("click", function (e) {
+        const suggestionBtn = e.target.closest(".chat-suggestion");
+        if (suggestionBtn) {
+            const text = suggestionBtn.textContent.trim();
+            chatInput.value = text;
+            chatForm.dispatchEvent(new Event("submit"));
+         }
+     });
+    chatForm.addEventListener("submit", async function (e) {
+    e.preventDefault();
+    const text = chatInput.value.trim();
+    if (!text) return;
+
+    const currentMode = modeAnalyze.checked ? "Analyze" : "Create";
+
+    // Mostrar el mensaje del docente en pantalla
+    appendMessageBubble("user", text);
+    chatInput.value = "";
+    chatInput.disabled = true;
+    btnSendChat.disabled = true;
+    scrollToBottom();
+
+    // Preparar burbuja de carga para la respuesta de la IA
+    const aiBubbleWrapper = document.createElement("div");
+    aiBubbleWrapper.className = "d-flex align-self-start gap-2 max-w-75";
+    aiBubbleWrapper.innerHTML = `
+    <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm" style="width:35px; height:35px;">
+    <i class="fas fa-robot"></i>
+    </div>
+    <div class="bg-white text-dark p-3 rounded-4 shadow-sm border border-light" style="word-break: break-word;">
+    <div class="ai-content-body"><span class="spinner-border spinner-border-sm text-secondary" role="status"></span> <small class="text-muted">Pensando...</small></div>
+    </div>
+    `;
+    chatMessage.appendChild(aiBubbleWrapper);
+    scrollToBottom();
+
+    const aiBody = aiBubbleWrapper.querySelector(".ai-content-body");
+
+    try {
+    const response = await fetch(`/Course/${courseId}/Chat`, {
+    method: "POST",
+    headers: {
+    "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+    Message: text,
+    Mode: currentMode
+    })
+    });
+
+    if (!response.ok) throw new Error("Error en la conexión con el servidor.");
+
+    // Procesar el flujo SSE
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let accumulatedResponse = "";
+    let buffer = "";
+
+    function decodeBase64Utf8(base64Str) {
+        try {
+            const binaryString = atob(base64Str);
+            const bytes = new Uint8Array(binaryString.length);
+            for (let i = 0; i < binaryString.length; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return new TextDecoder("utf-8").decode(bytes);
+        } catch (e) {
+            return base64Str;
+        }
+    }
+
+    while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+
+    buffer = lines.pop(); // Queda el residuo incompleto en el buffer
+
+    for (const line of lines) {
+    const cleanLine = line.trim();
+    if (cleanLine.startsWith("data: ")) {
+    const chunk = decodeBase64Utf8(cleanLine.slice(6));
+    accumulatedResponse += chunk;
+    aiBody.innerHTML = marked.parse(accumulatedResponse);
+    scrollToBottom();
+    } else if (cleanLine.startsWith("event: error")) {
+    aiBody.innerHTML = `<span class="text-danger"><i class="fas fa-exclamation-triangle"></i> Error al generar la respuesta.</span>`;
+    }
+    }
+    }
+
+    // Procesar remanente si existiera
+    if (buffer.trim().startsWith("data: ")) {
+    accumulatedResponse += decodeBase64Utf8(buffer.trim().slice(6));
+    aiBody.innerHTML = marked.parse(accumulatedResponse);
+    scrollToBottom();
+    }
+
+    } catch (error) {
+    console.error("Error en streaming:", error);
+    aiBody.innerHTML = `<span class="text-danger"><i class="fas fa-exclamation-triangle"></i> Ocurrió un error al obtener la respuesta de la IA.</span>`;
+    } finally {
+    chatInput.disabled = false;
+    btnSendChat.disabled = false;
+    chatInput.focus();
+    }
+    });
+
+    // Limpiar historial de chat
+    btnClearChat.addEventListener("click", async function () {
+    if (confirm("¿Está seguro de que desea limpiar la conversación? Esta acción no se puede deshacer.")) {
+    try {
+    const response = await fetch(`/Course/${courseId}/ClearChat`, {
+    method: "POST"
+    });
+    if (response.ok) {
+    chatMessage.innerHTML = welcomeMessageHtml;
+    } else {
+    alert("No se pudo limpiar la conversación.");
+    }
+    } catch (error) {
+    console.error("Error limpiando el chat:", error);
+    }
+    }
+    });
+
+
+
+
+
+
     });
     /**
      * Funcion que permite cambiar entre pestañas
@@ -860,7 +1195,7 @@ function hideToolbar(textarea) {
         }
     });
     // 4. ELIMINAR FILA
-        function removeRow(btn, id) {
+    function removeRow(btn, id) {
             const row = btn.closest('tr');
             
             // Si tiene ID > 0, borrar de la BD inmediatamente
@@ -1130,9 +1465,9 @@ function clearPreview(){
             });
             console.log(items);
             Swal.fire({title: 'aviso', html: `Datos a guardar ${items.length} columnas ${items.toString()}`, showDenyButton: true,
-  showCancelButton: true,
-  confirmButtonText: 'Yes',
-  denyButtonText: 'No',}).then((result)=>{
+                showCancelButton: true,
+                confirmButtonText: 'Yes',
+                denyButtonText: 'No',}).then((result)=>{
                 // Enviar al servidor
                 if(result.isConfirmed){
                     $.ajax({

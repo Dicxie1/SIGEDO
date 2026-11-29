@@ -56,6 +56,9 @@ builder.Services.AddScoped<Asistencia.Services.GamificationService>();
 builder.Services.AddScoped<Asistencia.Services.StudentPlayService>();
 builder.Services.AddScoped<Asistencia.Services.DashboardService>();
 builder.Services.AddScoped<Asistencia.Services.ScheduleService>();
+builder.Services.AddScoped<Asistencia.Services.ChatAiService>();
+builder.Services.AddScoped<Asistencia.Services.EnrollmentService>();
+builder.Services.AddScoped<Asistencia.Services.Analytics.ProgramaticProgressRagService>();
 builder.Services.AddSignalR();
 // En tu Program.cs o Startup.cs
 builder.Services.AddScoped<IGradebookExportService, ExcelGradeBookDocument>();

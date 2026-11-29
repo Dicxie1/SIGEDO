@@ -1,6 +1,5 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using Microsoft.CodeAnalysis.FlowAnalysis.DataFlow;
 namespace Asistencia.Models;
 
 public class Course
@@ -34,7 +33,7 @@ public class Course
     public bool isActive {get; set;}
     [StringLength(20)]
     public string ColorTheme { get; set; } = "primary";
-    
+    public virtual ChatsSession? ChatsSession { get; set; }
     public ICollection<Attendance> Attendances {get; set;} = new List<Attendance>();
     public ICollection<Enrollment> Enrollments {get; set;} = new List<Enrollment>();
     public ICollection<Schedule> Schedules {get; set;} = new List<Schedule>();

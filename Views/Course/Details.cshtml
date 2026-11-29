@@ -42,8 +42,8 @@
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
-                            <button class="nav-link" id="evaluaciones-tab" data-bs-toggle="tab" data-bs-target="#evaluaciones" type="button" role="tab" aria-controls="evaluaciones" aria-selected="false">
-                                <i class="fas fa-clipboard-check"></i> Evaluaciones
+                            <button class="nav-link" id="iachat-tab" data-bs-toggle="tab" data-bs-target="#evaluaciones" type="button" role="tab" aria-controls="evaluaciones" aria-selected="false">
+                                <i class="fas fa-robot"></i> Asistente IA
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
@@ -69,10 +69,65 @@
                     <div class="tab-pane fade" id="calificacion" role="tabpanel" aria-labelledby="calificacion-tab">
                         <partial name="_AssigmentTab" />
                     </div>
-                    <!-- Tab Evaluaciones -->
-                    <div class="tab-pane fade" id="evaluaciones" role="tabpanel" aria-labelledby="evaluaciones-tab">
-                        <h3>Evaluaciones</h3>
-                        <p>Contenido para gestionar evaluaciones (exámenes, quizzes). <a  class="btn btn-secondary" href="@Url.Action("ProgrammaticProgress", "CourseReport", new{courseId = Model.CourseId, termId= Model.CourseTerm})">cortes</a>
+                    <!-- Tab IA Asistant -->
+                    <div class="tab-pane fade" id="evaluaciones" role="tabpanel" aria-labelledby="iachat-tab">
+                        <div class="card border-0 shadow-sm rounded-4 overflow-hidden mt-3 " style="height:76vh; display:flex; flex-direction: column;">
+                            <div class="card-header bg-primary text-white d-flex align-items-center justify-content-between justify-content-center p-0 border-0 ">
+                                <div class="d-flex align-items-center ">
+                                    <div class="bg-white text-primary rounded-circle d-flex align-items-center justify-content-center me-3 shadow-sm" style="height:30px; width:30px; margin-left:20px !important;">
+                                        <i class="fas fa-wand-magic-sparkles fa-lg"></i>
+                                    </div>
+                                    <div>
+                                        <h6 class="mb-0 fw-bold">Asistente</h6>
+                                        <small class="opacity-75">Consulta </small>
+                                    </div>
+                                </div>
+                                <button class="btn btn-danger btn-sm rounded-pill me-4" id="btnClearChat">
+                                    Limpiar
+                                </button>
+                            </div>
+                            <div class="bg-white border-bottom p-2 d-flex justify-content-center gap-3">
+                                <input type="radio" class="btn-check" name="aiMode" id="modeAnalyze" value="Analyze" autocomplete="off" checked />
+                                <label class="btn btn-outline-primary btn-sm rounded-pill px-3" for="modeAnalyze">
+                                    <i class="fas fa-chart-pie me-1"></i> Analizar Curso
+                                </label>
+                                <input type="radio" class="btn-check" name="aiMode" id="modeCreate" value="Create" autocomplete="off" />
+                                <label class="btn btn-outline-primary btn-sm rounded-pill px-3" for="modeCreate">
+                                    <i class="fas fa-feather-pointed me-1"></i> Creador Didáctico
+                                </label>
+                            </div>
+                            <div class="card-body p-4 bg-light overflow-auto d-flex flex-column gap-3" id="chatMessage" style="flex-grow: 1; min-height: 0;">
+                                <div class="d-flex align-self-start gap-2 max-w-75 ">
+                                    <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm" style="width:35px; height:35px;">
+                                        <i class="fas fa-robot"></i>
+                                    </div>
+                                    <div class="bg-white text-dark p-3 rounded-4 shadow-sm border border-light ">
+                                        <p class="mb-0 fw-semibold">Hola! Estimada/o Docente! ✋ </p>
+                                        <p class="mb-0 mt-1 small text-secondary">Soy su asistente inteligente. Puedo responder a preguntas sobre el curso</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="card-footer bg-white border-top p-3">
+                                <div id="dynamicSuggestions" class="mb-2">
+                                    <!-- Sugerencias modo Análisis (Visibles por defecto) -->
+                                    <div id="suggestionsAnalyze" class="d-flex flex-wrap gap-2">
+                                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill chat-suggestion"><i class="fas fa-user-xmark me-1"></i> Alumnos con baja asistencia</button>
+                                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill chat-suggestion"><i class="fas fa-ranking-star me-1"></i> Alumnos destacados y rezagados</button>
+                                    </div>
+                                    <!-- Sugerencias modo Creación (Ocultas por defecto) -->
+                                    <div id="suggestionsCreate" class="d-flex flex-wrap gap-2 d-none">
+                                        <button type="button" class="btn btn-sm btn-outline-success rounded-pill chat-suggestion"><i class="fas fa-chalkboard-user me-1"></i> Plan de clase para la siguiente sesión</button>
+                                        <button type="button" class="btn btn-sm btn-outline-success rounded-pill chat-suggestion"><i class="fas fa-images me-1"></i> Estructura y visuales para infografía didáctica</button>
+                                    </div>
+                                </div>
+                                <form id="chatForm" class="d-flex gap-2">
+                                    <input type="text" class="form-control rounded-pill px-4 border" placeholder="Pregunta a la IA sobre el curso @Model.CourseName" autocomplete="off" required id="chatInput" />
+                                    <button type="submit" class="btn btn-primary rounded-circle d-flex align-items-center justify-content-center shadow-sm" style="width: 48px; height: 48px;" id="btnSendChat">
+                                        <i class="fas fa-paper-plane"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
                     </div>
                         <!-- Agregar contenido similar a trabajos -->
                         
@@ -387,5 +442,5 @@
     @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
     @{await Html.RenderPartialAsync("_Scripts");}
     @{await Html.RenderPartialAsync("_ScriptsSyllabus");}
-    
+ 
 }

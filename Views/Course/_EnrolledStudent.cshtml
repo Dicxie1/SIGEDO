@@ -1,12 +1,17 @@
 @model Asistencia.Models.ViewModels.CourseDetailsViewModel
 @if(Model != null && Model.EnrolledStudents.Count > 0)
 {
-    <div class="row d-flex justify-content-between align-items-center  mt-1 mb-4">
-        <div class="col-md-6 d-none d-md-block">
+    <div class="row d-flex justify-content-between align-items-center mt-1 mb-4">
+        <div class="col-md-5 d-none d-md-block">
             <p class="text-muted mb-0">Asignatura: <strong>@Model.CourseCode - @Model.CourseName</strong></p>
         </div>
-        <div class="col-md-6 text-end">
-            <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#enrollModal" > <i class="fas fa-user-plus" ></i> Matricular</button>
+        <div class="col-md-7 d-flex justify-content-md-end align-items-center gap-2 flex-wrap">
+            <select id="enrollmentStatusFilter" class="form-select form-select-sm w-auto">
+                <option value="all">Todos los estados</option>
+                <option value="Active">Solo Activos</option>
+                <option value="inactive">Retirados / Inactivos</option>
+            </select>
+            <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#enrollModal"><i class="fas fa-user-plus"></i> Matricular</button>
             <span class="badge bg-info text-dark fs-6" id="enrolleds">
                 @(Model.EnrolledStudents.Count > 1 ? $"{Model.EnrolledStudents.Count} Estudiantes" : $"{Model.EnrolledStudents.Count} Estudiante")
             </span>
@@ -19,10 +24,12 @@
                     <thead class="bg-light">
                         <tr>
                             <th>Estudiante</th>
-                            <th>@Html.DisplayNameFor(m => m.EnrolledStudents.FirstOrDefault().Email)</th>
-                            <th>@Html.DisplayNameFor(m => m.EnrolledStudents.FirstOrDefault().Cellphone)</th>
-                            <th>@Html.DisplayNameFor(m => m.EnrolledStudents.FirstOrDefault().Sexo)</th>
-                            <th>@Html.DisplayNameFor(m => m.EnrolledStudents.FirstOrDefault().Ethnic)</th>
+                            <th>@Html.DisplayNameFor(m => m.EnrolledStudents.FirstOrDefault()!.Email)</th>
+                            <th>@Html.DisplayNameFor(m => m.EnrolledStudents.FirstOrDefault()!.Cellphone)</th>
+                            <th>@Html.DisplayNameFor(m => m.EnrolledStudents.FirstOrDefault()!.Sexo)</th>
+                            <th>@Html.DisplayNameFor(m => m.EnrolledStudents.FirstOrDefault()!.Ethnic)</th>
+                            <th>Estado / Matrícula</th>
+                            <th>Acciones</th>
                         </tr>
                     </thead>
                     <tbody id="studentsRegister" data-idcourse="@Model.CourseId">
@@ -32,8 +39,55 @@
             </div>
         </div>
     </div>
+
+    <!-- Modal Gestionar Matrícula -->
+    <div class="modal fade" id="modalManageEnrollment" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-light">
+                    <h5 class="modal-title fw-bold">
+                        <i class="fas fa-sliders text-primary me-2"></i>Gestionar Matrícula
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="manageEnrollmentId" />
+                    <input type="hidden" id="manageCourseId" />
+                    <div class="mb-3">
+                        <label class="form-label text-muted small mb-0">Estudiante</label>
+                        <div class="fw-bold" id="manageStudentLabel">-</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="manageEnrollmentStatus">Estado de matrícula</label>
+                        <select id="manageEnrollmentStatus" class="form-select">
+                            <option value="1">Activo</option>
+                            <option value="2">Retirado</option>
+                            <option value="3">Abandono</option>
+                            <option value="4">Cancelado</option>
+                            <option value="5">Completado</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="manageEnrollmentDate">Fecha de matrícula</label>
+                        <input type="date" id="manageEnrollmentDate" class="form-control" required />
+                    </div>
+                    <div class="mb-3 d-none" id="manageWithdrawGroup">
+                        <label class="form-label fw-semibold" for="manageWithdrawDate">Fecha de retiro / abandono</label>
+                        <input type="date" id="manageWithdrawDate" class="form-control" />
+                        <div class="form-text">Esta fecha determina si el estudiante cuenta en la matrícula inicial o final de cada corte.</div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" id="btnSaveEnrollmentManage" class="btn btn-primary">
+                        <i class="fas fa-save me-1"></i> Guardar cambios
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
     <div class="modal fade" id="modalViewStudentProgress" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header bg-light">
                     <h5 class="modal-title">
@@ -50,15 +104,9 @@
                                 <i class="fa-solid fa-id-card me-1"></i> Datos Generales
                             </button>
                         </li>
-                        
                         <li class="nav-item" role="presentation">
-                            <button class="nav-link" id="parcial1-tab" data-bs-toggle="tab" data-bs-target="#parcial1-pane" type="button" role="tab" aria-selected="false">
-                                I Parcial
-                            </button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link" id="parcial2-tab" data-bs-toggle="tab" data-bs-target="#parcial2-pane" type="button" role="tab" aria-selected="false">
-                                II Parcial
+                            <button class="nav-link" id="attendance-tab" data-bs-toggle="tab" data-bs-target="#attendance-pane" type="button" role="tab" aria-selected="false">
+                                <i class="fa-solid fa-calendar-check text-success me-1"></i> Asistencia
                             </button>
                         </li>
                     </ul>
@@ -202,18 +250,120 @@
                            <!-- desglose de todas la actividades del parcial-->
                         </div>
 
+                        <div class="tab-pane fade p-2" id="attendance-pane" role="tabpanel" aria-labelledby="attendance-tab">
+                            <div class="attendance-summary border rounded-3 p-3 mb-4">
+                                <div class="row g-3">
+                                    <div class="col-12 col-sm-6 col-xl-3">
+                                        <div class="attendance-stat h-100">
+                                            <div class="small text-muted">% Asistencia</div>
+                                            <div class="fs-4 fw-bold text-danger" id="attendancePercentage">0%</div>
+                                            <div class="progress" role="progressbar" aria-label="Porcentaje de asistencia" aria-valuemin="0" aria-valuemax="100">
+                                                <div class="progress-bar bg-danger" id="attendanceProgressBar" style="width: 0%"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-12 col-sm-6 col-xl-3">
+                                        <div class="attendance-stat h-100">
+                                            <div class="small text-muted">Asistencias</div>
+                                            <div class="fs-4 fw-bold"><span id="attendancePresentCount">0</span> <small class="fs-6 text-muted">/ <span id="attendanceSessionCount">0</span> sesiones</small></div>
+                                            <div class="small text-success">Incluye llegadas tardías</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-12 col-sm-6 col-xl-3">
+                                        <div class="attendance-stat h-100">
+                                            <div class="small text-muted">Ausencias</div>
+                                            <div class="fs-4 fw-bold text-danger" id="attendanceAbsentCount">0</div>
+                                            <div class="small text-muted">Injustificadas</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-12 col-sm-6 col-xl-3">
+                                        <div class="attendance-stat h-100">
+                                            <div class="small text-muted">Justificadas</div>
+                                            <div class="fs-4 fw-bold text-primary" id="attendanceJustifiedCount">0</div>
+                                            <div class="small text-muted">Con soporte aprobado</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row g-3 mb-4" id="attendanceTermSummaries"></div>
+
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                <h6 class="fw-bold mb-0"><i class="fa-regular fa-calendar-days text-primary me-2"></i>Historial de Sesiones</h6>
+                                <div class="d-flex gap-2">
+                                    <select class="form-select form-select-sm" id="attendanceTermFilter" aria-label="Filtrar sesiones por parcial">
+                                        <option value="all">Todos los parciales</option>
+                                    </select>
+                                    <select class="form-select form-select-sm" id="attendanceStatusFilter" aria-label="Filtrar sesiones por estado">
+                                        <option value="all">Todos los estados</option>
+                                        <option value="present">Presente</option>
+                                        <option value="late">Tardanza</option>
+                                        <option value="absent">Ausente</option>
+                                        <option value="justified">Justificada</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle attendance-table mb-2">
+                                    <thead>
+                                        <tr>
+                                            <th>Fecha</th>
+                                            <th>Tema / Sesión</th>
+                                            <th class="text-center">Estado</th>
+                                            <th>Observación</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="attendanceHistoryRows">
+                                        <tr><td colspan="4" class="text-center text-muted py-4">Abre esta pestaña para cargar el historial de asistencia.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="small text-muted" id="attendanceHistoryCount">0 sesiones registradas</div>
+                        </div>
+
                     </div> <div class="mt-3 pt-2 border-top d-flex justify-content-between align-items-center">
                     <span class="text-muted small">Cálculos basados en el reglamento académico vigente.</span>
                     <div class="h5 mb-0">Nota Final Curso: <span id="lblNotaFinalCurso" class="badge bg-success">0</span></div>
                 </div>
 
             </div>
-            <div class="modal-footer bg-light">
+            <div class="modal-footer bg-light d-flex justify-content-between">
+                <a id="btnEditStudentProfileModal" href="#" class="btn btn-outline-primary">
+                    <i class="fas fa-user-pen me-1"></i> Editar ficha personal
+                </a>
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar Historial</button>
             </div>
         </div>
     </div>
 </div>
+<style>
+    #modalViewStudentProgress .attendance-summary { background: #fbfcfe; }
+    #modalViewStudentProgress .attendance-stat {
+        padding: 12px;
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+        background: #fff;
+    }
+    #modalViewStudentProgress .attendance-stat .progress { height: 5px; margin-top: 7px; }
+    #modalViewStudentProgress .attendance-term-card {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 12px;
+        border: 1px solid #e9ecef;
+        border-radius: 7px;
+        background: #fff;
+        font-size: .82rem;
+    }
+    #modalViewStudentProgress .attendance-table { min-width: 650px; border: 1px solid #dee2e6; font-size: .875rem; }
+    #modalViewStudentProgress .attendance-table thead th { color: #fff; background: #212529; white-space: nowrap; }
+    #modalViewStudentProgress .status-present { color: #146c43; background: #d1e7dd; }
+    #modalViewStudentProgress .status-late { color: #664d03; background: #fff3cd; }
+    #modalViewStudentProgress .status-absent { color: #b02a37; background: #f8d7da; }
+    #modalViewStudentProgress .status-justified { color: #084298; background: #cfe2ff; }
+</style>
 }else{
     <div class="text-center py-5" id="enrollmentEmpty">
         <div class="mb-3">
@@ -235,58 +385,89 @@
 
     const tbody = document.getElementById('studentsRegister');
     const enrolleds = document.getElementById('enrolleds');
-    tbody.addEventListener('click', function (event) {
+    const statusFilter = document.getElementById('enrollmentStatusFilter');
 
-        const btn = event.target.closest('.btn-delete');
-        if (!btn) return; // clic fuera del botón
-
-        const studentId = btn.dataset.student;
-        const studentName = btn.dataset.name;
-        const courseId = btn.dataset.code;
-
-        Swal.fire({
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonText: 'Sí, eliminar',
-            cancelButtonText: 'Cancelar',
-            html: `
-                ¿Desea eliminar al estudiante <strong>${studentId} - ${studentName}</strong>
-                del curso <strong>${courseId} - @Model!.CourseName</strong>?
-            `
-        }).then(result => {
-
-            if (!result.isConfirmed) return;
-            const formData = new FormData();
-            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
-
-            formData.append('StudentId', studentId);
-            formData.append('IdCourse', courseId);
-            formData.append('__RequestVerificationToken', token);
-
-            fetch(`/Course/Delete/${studentId}`, {
-                method: 'POST',
-                body: formData
-            })
-            .then(r => r.json())
-            .then(res => {
-                if (res.success) {
-                    Swal.fire({
-                        icon: 'success',
-                        text: `Se eliminó correctamente a ${studentName}`
-                    });
-                    btn.closest('tr').remove();
-                    enrolleds.textContent = tbody.childElementCount > 1 ? `${tbody.childElementCount} estudiantes` : `${tbody.childElementCount} estudiante`;
+    if (statusFilter && tbody) {
+        statusFilter.addEventListener('change', function () {
+            const filter = this.value;
+            tbody.querySelectorAll('tr').forEach(row => {
+                const st = row.dataset.status;
+                if (filter === 'all') {
+                    row.classList.remove('d-none');
+                } else if (filter === 'Active') {
+                    row.classList.toggle('d-none', st !== 'Active');
                 } else {
-                    Swal.fire({
-                        icon: 'error',
-                        text: res.message || 'No se pudo eliminar'
-                    });
+                    row.classList.toggle('d-none', st === 'Active');
                 }
             });
         });
-    });
+    }
+
+    if (tbody) {
+        tbody.addEventListener('click', function (event) {
+
+            const btn = event.target.closest('.btn-delete');
+            if (!btn) return; // clic fuera del botón
+
+            const studentId = btn.dataset.student;
+            const enrollmentId = btn.dataset.enrollment;
+            const studentName = btn.dataset.name;
+            const courseId = btn.dataset.code;
+
+            Swal.fire({
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Sí, eliminar',
+                cancelButtonText: 'Cancelar',
+                html: `
+                    ¿Desea eliminar permanentemente al estudiante <strong>${studentId} - ${studentName}</strong>
+                    del curso <strong>${courseId} - @Model!.CourseName</strong>?
+                    <br><small class="text-muted">Si solo se retiró del curso, usa "Gestionar matrícula" para conservar su historial.</small>
+                `
+            }).then(result => {
+
+                if (!result.isConfirmed) return;
+                const formData = new FormData();
+                const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+
+                formData.append('StudentId', studentId);
+                if (enrollmentId) formData.append('EnrollmentId', enrollmentId);
+                formData.append('IdCourse', courseId);
+                formData.append('__RequestVerificationToken', token);
+
+                fetch(`/Course/Delete/${encodeURIComponent(studentId)}`, {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(r => r.json())
+                .then(res => {
+                    if (res.success) {
+                        Swal.fire({
+                            icon: 'success',
+                            text: `Se eliminó correctamente a ${studentName}`,
+                            timer: 1400,
+                            showConfirmButton: false
+                        }).then(() => {
+                            const url = new URL(window.location.href);
+                            url.searchParams.set('activeTab', 'enrolledstudents-tab');
+                            window.location.href = url.toString();
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            text: res.message || 'No se pudo eliminar'
+                        });
+                    }
+                });
+            });
+        });
+    }
 });
   async function preparedStudentInfoModal(data){
+      const editProfileBtn = document.getElementById('btnEditStudentProfileModal');
+      if (editProfileBtn && data.studentId) {
+          editProfileBtn.href = `/Students/Edit/${encodeURIComponent(data.studentId)}`;
+      }
       console.log(data);
       const inputStudentId = document.getElementById('txtStudentId');
       const inputCareerName = document.getElementById('txtCourse');
@@ -305,8 +486,9 @@
       const tabList = document.getElementById('studentTab');
       const tabContent = document.getElementById('studentTabContent');
 
-      const elementosDinamicosTabs = tabList.querySelectorAll('.nav-item:not(:first-child)');
+      const elementosDinamicosTabs = tabList.querySelectorAll('[data-dynamic-term="true"]');
       elementosDinamicosTabs.forEach(el => el.remove());
+      tabContent.querySelectorAll('[data-dynamic-term="true"]').forEach(el => el.remove());
 
       document.getElementById('tblConsolidadoAcademico').innerHTML = '<div class="text-center py-2 text-muted">Cargando matriz...</div>';
 
@@ -318,6 +500,7 @@
         const studentData = response.data;
         console.log( studentData );
         document.getElementById('txtAsistencia').value = studentData.porcentajeAsistencia + "%";
+        renderAttendanceHistory(studentData);
         document.getElementById('lblNotaFinalCurso').innerText = studentData.notaFinal;
         document.getElementById('lblNotaFinalCurso').className = studentData.notaFinal >= 60 ? "badge bg-success px-3 py-2" : "badge bg-danger px-3 py-2";
 
@@ -325,6 +508,7 @@
         let trTrabajos = `<tr><td class="text-start text-muted">Subtotal Trabajos (Acumulados)</td>`;
         let trExamenes = `<tr><td class="text-start text-muted"><i class="fa-solid fa-file-signature text-danger me-1"></i> Examen Parcial</td>`;
         let trTotales  = `<tr class="table-info fw-bold h6"><td class="text-start">Total Nota del Parcial</td>`;
+
             // --- ITERAR LOS CORTES DINÁMICOS RECIBIDOS DEL SERVIDOR ---
                     studentData.cortes.forEach((corte, index) => {
                         const idPane = `pane-corte-${corte.termId}`;
@@ -334,6 +518,7 @@
                         const newTabLi = document.createElement('li');
                         newTabLi.className = 'nav-item';
                         newTabLi.role = 'presentation';
+                        newTabLi.dataset.dynamicTerm = 'true';
                         newTabLi.innerHTML = `<button class="nav-link text-secondary" id="${idTab}" data-bs-toggle="tab" data-bs-target="#${idPane}" type="button" role="tab">${corte.nombreCorte} (Detalle)</button>`;
                         tabList.appendChild(newTabLi);
 
@@ -357,6 +542,7 @@
                         newPane.className = 'tab-pane fade p-2';
                         newPane.id = idPane;
                         newPane.role = 'tabpanel';
+                        newPane.dataset.dynamicTerm = 'true';
                         newPane.innerHTML = `
                             <h6 class="fw-bold text-primary mb-3"><i class="fa-solid fa-list-check me-1"></i> Desglose Evaluativo - ${corte.nombreCorte}</h6>
                             <div class="table-responsive">
@@ -401,5 +587,82 @@
               Swal.fire('Atención', result.message, 'warning');
       }
 
+  }
+
+  let currentAttendanceSessions = [];
+
+  function escapeAttendanceText(value) {
+      return String(value ?? '').replace(/[&<>"']/g, character => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[character]);
+  }
+
+  function renderAttendanceHistory(studentData) {
+      const summary = studentData.attendanceSummary || {};
+      currentAttendanceSessions = studentData.attendanceSessions || [];
+
+      const percentage = Math.max(0, Math.min(100, Number(studentData.porcentajeAsistencia) || 0));
+      document.getElementById('attendancePercentage').textContent = `${percentage.toFixed(2)}%`;
+      document.getElementById('attendanceProgressBar').style.width = `${percentage}%`;
+      document.getElementById('attendanceProgressBar').setAttribute('aria-valuenow', percentage);
+      document.getElementById('attendancePresentCount').textContent = summary.present ?? 0;
+      document.getElementById('attendanceAbsentCount').textContent = summary.absent ?? 0;
+      document.getElementById('attendanceJustifiedCount').textContent = summary.justified ?? 0;
+      document.getElementById('attendanceSessionCount').textContent = summary.totalSessions ?? currentAttendanceSessions.length;
+
+      const termSummaries = studentData.attendanceByTerm || [];
+      document.getElementById('attendanceTermSummaries').innerHTML = termSummaries.map(term => `
+          <div class="col-md-6">
+              <div class="attendance-term-card">
+                  <div>
+                      <strong>${escapeAttendanceText(term.termName)}</strong>
+                      <div class="small text-muted">${term.present} asistencias · ${term.absent} ausencias · ${term.justified} justificadas</div>
+                  </div>
+                  <span class="badge text-bg-danger-subtle text-danger-emphasis">${Number(term.percentage).toFixed(2)}%</span>
+              </div>
+          </div>`).join('');
+
+      const termFilter = document.getElementById('attendanceTermFilter');
+      termFilter.innerHTML = '<option value="all">Todos los parciales</option>' + termSummaries
+          .map(term => `<option value="${escapeAttendanceText(term.termId)}">${escapeAttendanceText(term.termName)}</option>`)
+          .join('');
+      termFilter.value = 'all';
+      termFilter.onchange = renderFilteredAttendance;
+
+      const statusFilter = document.getElementById('attendanceStatusFilter');
+      statusFilter.value = 'all';
+      statusFilter.onchange = renderFilteredAttendance;
+      renderFilteredAttendance();
+  }
+
+  function renderFilteredAttendance() {
+      const tbody = document.getElementById('attendanceHistoryRows');
+      const statusFilter = document.getElementById('attendanceStatusFilter').value;
+      const termFilter = document.getElementById('attendanceTermFilter').value;
+      const sessions = currentAttendanceSessions.filter(session =>
+          (statusFilter === 'all' || session.statusKey === statusFilter) &&
+          (termFilter === 'all' || session.termId === termFilter));
+
+      if (sessions.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">No hay sesiones para mostrar.</td></tr>';
+      } else {
+          tbody.innerHTML = sessions.map(session => {
+              const statusClass = {
+                  present: 'status-present',
+                  late: 'status-late',
+                  absent: 'status-absent',
+                  justified: 'status-justified'
+              }[session.statusKey] || 'status-absent';
+              return `<tr>
+                  <td class="text-nowrap">${escapeAttendanceText(session.date)}</td>
+                  <td>${escapeAttendanceText(session.topic || 'Sesión sin título')}</td>
+                  <td class="text-center"><span class="badge ${statusClass}">${escapeAttendanceText(session.status)}</span></td>
+                  <td class="text-muted">${escapeAttendanceText(session.observation || 'Sin registro')}</td>
+              </tr>`;
+          }).join('');
+      }
+
+      document.getElementById('attendanceHistoryCount').textContent =
+          `Mostrando ${sessions.length} de ${currentAttendanceSessions.length} sesiones registradas`;
   }
 </script>

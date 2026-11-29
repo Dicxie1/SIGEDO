@@ -1,0 +1,69 @@
+﻿@model Asistencia.Models.ViewModels.ReflectionCardViewModel
+
+<div class="card border mb-4">
+    <div class="card-header bg-white">
+        <div class="d-flex justify-content-between">
+            <strong>
+                <i class="@Model.Icon text-@Model.Color me-2"></i>
+                @Model.Title
+            </strong>
+            <div class="d-flex gap-1">
+                <button class="btn btn-sm btn-outline-secondary"
+                        type="button"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#promptPanel-@Model.PropertyName"
+                        aria-expanded="false"
+                        aria-controls="promptPanel-@Model.PropertyName"
+                        title="Agregar instrucciones para esta sección">
+                    <i class="fas fa-comment-dots"></i>
+                </button>
+                <div class="btn-group dropdown ms-3">
+                    <button class="btn btn-sm btn-outline-primary btn-generate-ai ms-3"
+                        type="button"
+                        data-property="@Model.PropertyName"
+                        data-action="generate-section"
+                        title="Generar esta sección con IA">
+                        <i class="fas fa-wand-magic-sparkles"></i>
+                    </button>
+                    <button class="btn btn-sm btn-outline-primary dropdown-toggle dropdown-toggle-split" type="button" id="dropDown-@Model.PropertyName" data-bs-toggle="dropdown" aria-expanded="false">
+                        
+                    </button>
+                    <ul class="dropdown-menu" aria-labelledby="dropDown-@Model.PropertyName">
+                        <li><a class="dropdown-item btn-ai-action" href="#" data-property="@Model.PropertyName" data-action="generate-section">Generar esta sección</a></li>
+                        <li><a class="dropdown-item btn-ai-action" href="#" data-property="@Model.PropertyName" data-action="refine-field">Mejorar Redacción</a></li>
+                    </ul>
+                </div>
+                <button class="btn btn-sm btn-outline-secondary btn-enable" type="button">
+                    <i class="fas fa-pen"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-success btn-expand-editor"
+                        type="button"
+                        data-title="@Model.Title">
+                    <i class="fas fa-expand"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="collapse mb-3" id="promptPanel-@Model.PropertyName">
+            <label for="customPrompt-@Model.PropertyName" class="form-label small fw-semibold">
+                Instrucciones adicionales para la IA
+            </label>
+            <textarea id="customPrompt-@Model.PropertyName"
+                      class="form-control ai-section-prompt"
+                      rows="3"
+                      maxlength="1500"
+                      placeholder="Ej.: Enfócate en los resultados prácticos y redacta dos párrafos."></textarea>
+            <div class="form-text">
+                Estas instrucciones se aplicarán solo a «@Model.Title» y se combinarán con el prompt general.
+            </div>
+        </div>
+        <textarea rows="5"
+            id="target-@Model.PropertyName"
+            name="@Model.PropertyName"
+            class="form-control reflection-editor"
+            placeholder="@Model.Placeholder"
+            data-title="@Model.Title"
+            @(string.IsNullOrWhiteSpace(Model.Value) ? "disabled" : null)>@Model.Value</textarea>
+    </div>
+</div>

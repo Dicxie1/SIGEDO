@@ -1,17 +1,18 @@
 using Asistencia.Data;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using QuestPDF.Fluent;
-using Asistencia.Models.ViewModels;
-using Asistencia.Models;
-using Microsoft.AspNetCore.Mvc.Rendering;
-using Asistencia.Models.DTOs;
-using QRCoder.Extensions;
-using Asistencia.Extensions;
-using Asistencia.Services;
+using Asistencia.Documents.Attendance.Models;
 using Asistencia.Documents.FullReport;
 using Asistencia.Documents.FullReport.Models;
-using Asistencia.Documents.Attendance.Models;
+using Asistencia.Extensions;
+using Asistencia.Models;
+using Asistencia.Models.DTOs;
+using Asistencia.Models.ViewModels;
+using Asistencia.Services;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
+using QRCoder.Extensions;
+using QuestPDF.Fluent;
+using System.Text;
 namespace Asistencia.Controllers;
 
 public class CourseController : Controller
@@ -20,12 +21,22 @@ public class CourseController : Controller
     private readonly AttendanceService _attendanceService;
     private readonly ReportTermService _progressService;
     private readonly SyllabusService _syllabusService;
-    public CourseController(ApplicationDbContext context, AttendanceService attendanceService, ReportTermService progressService, SyllabusService syllabusService)
+    private readonly ChatAiService _chatAiService;
+    private readonly EnrollmentService _enrollmentService;
+    public CourseController(ApplicationDbContext context, 
+        AttendanceService attendanceService, 
+        ReportTermService progressService, 
+        SyllabusService syllabusService,
+        ChatAiService chatAiService,
+        EnrollmentService enrollmentService
+        )
     {
         _context = context;
         _attendanceService = attendanceService;
         _progressService = progressService;
         _syllabusService = syllabusService;
+        _chatAiService = chatAiService;
+        _enrollmentService = enrollmentService;
     }
     public IActionResult Index()
     {
@@ -80,8 +91,10 @@ public class CourseController : Controller
         if(course == null) {return View("CourseNotFound");}
         //lista de estudiantes matriculado
         var enrolledStudents = _context.Enrollments
-            .Include(e => e.Student).
-            Where(e => e.IdCourse == courseId)
+            .Include(e => e.Student)
+            .Where(e => e.IdCourse == courseId)
+            .OrderBy(e => e.Status)
+            .ThenBy(e => e.Student!.LastName)
             .Select( e => new EnrolledStudentDto
             {
                 EnrollmentId = e.EnrollmentId,
@@ -92,6 +105,9 @@ public class CourseController : Controller
                 Cellphone = e.Student!.Cellphone!,
                 Sexo = e.Student!.Sexo ,
                 Ethnic = e.Student!.Ethnic! ,
+                Status = e.Status,
+                EnrollmentDate = e.EnrollmentDate,
+                WithdrawDate = e.WithdrawDate
             });
         //Cantidad de estudiantes del sexo Masculino
         int male = enrolledStudents.Count(m => m.Sexo == Sex.Masculino);
@@ -382,29 +398,40 @@ public class CourseController : Controller
         }
     }
     [HttpPost]
-    public async Task<JsonResult> Delete(string StudentId, int IdCourse)
+    public async Task<JsonResult> Delete(string? StudentId, int IdCourse, int? EnrollmentId = null)
     {
-        if(StudentId== null) return Json(new {success= true, message= "Codigo incorrecto o vacio"});
-        if (ModelState.IsValid)
+        if (string.IsNullOrWhiteSpace(StudentId) && !EnrollmentId.HasValue)
+            return Json(new { success = false, message = "Código incorrecto o vacío" });
+
+        var studentEnrollment = await _context.Enrollments
+            .FirstOrDefaultAsync(s => s.IdCourse == IdCourse &&
+                (EnrollmentId.HasValue ? s.EnrollmentId == EnrollmentId.Value : s.StudentId == StudentId));
+
+        if (studentEnrollment == null)
+            return Json(new { success = false, message = "La matrícula no existe o ya fue eliminada" });
+
+        try
         {
-            Enrollment studentEnrollment = await _context.Enrollments
-                .Where(s => s.StudentId == StudentId && s.IdCourse == IdCourse).FirstAsync();
-            if(studentEnrollment == null) return Json( new{success= false, message = "El no Existe o fue eliminado"});
-            try
-            {
-                _context.Enrollments.Remove(studentEnrollment);
+            _context.Enrollments.Remove(studentEnrollment);
             await _context.SaveChangesAsync();
-            return Json( new{success = true, message= "se ha elimado correctamente"});
-            }catch(Exception ex)
-            {
-                return Json(new {success = false, message= ex.ToString()});
-            }
+            return Json(new { success = true, message = "Se ha eliminado correctamente" });
         }
-        else
+        catch (Exception ex)
         {
-            return Json(new {success= false, message ="erro al Eliminar"});
+            return Json(new { success = false, message = ex.Message });
+        }
+    }
+
+    [HttpPost("/Course/UpdateEnrollment")]
+    public async Task<JsonResult> UpdateEnrollment([FromBody] UpdateEnrollmentDto model)
+    {
+        if (!ModelState.IsValid)
+        {
+            return Json(new { success = false, message = "Datos de matrícula inválidos." });
         }
 
+        var result = await _enrollmentService.UpdateEnrollmentAsync(model);
+        return Json(new { success = result.Success, message = result.Message });
     }
     [HttpGet("/Course/{idcourse}/ActivityScore")]
     public async Task<IActionResult> ActivityScore(int idcourse)
@@ -449,7 +476,7 @@ public class CourseController : Controller
                 {
                     IdCourse = model.CourseId,
                     StudentId = studentCode,
-                    EnrollmentDate = DateTime.Now
+                    EnrollmentDate = model.EnrollmentDate ?? DateTime.Now
                 };
                 _context.Enrollments.Add(enrollment);
                 nuevos.Add(studentCode);
@@ -465,7 +492,7 @@ public class CourseController : Controller
         if(duplicados.Any())
         {
             return Json(new { success = true, 
-            message = $"Se Matricularon ${nuevos.Count} estudiantes. duplicados ${duplicados.Count}", duplicados});
+            message = $"Se matricularon {nuevos.Count} estudiantes. Duplicados: {duplicados.Count}", duplicados});
         }
         
         return Json(new { success = true, message = "Estudiantes matriculados con éxito"});
@@ -479,23 +506,29 @@ public class CourseController : Controller
             .Include(c => c.Enrollments)
                 .ThenInclude(st => st.Student)
                 .FirstOrDefaultAsync( m=> m.IdCourse == courseId);
-        var subject = await _context.Subjects
-            .FindAsync(course!.SubjectId);
-        ViewBag.CourseId = courseId;
         if(course == null) {return View("CourseNotFound");}
+        var subject = await _context.Subjects
+            .FindAsync(course.SubjectId);
+        ViewBag.CourseId = courseId;
 
         var enrolledStudents = _context.Enrollments
-            .Include(e => e.Student).
-            Where(e => e.IdCourse == courseId && e.Status ==EnrollmentStatus.Active)
+            .Include(e => e.Student)
+            .Where(e => e.IdCourse == courseId)
+            .OrderBy(e => e.Status)
+            .ThenBy(e => e.Student!.LastName)
             .Select( e => new EnrolledStudentDto
             {
                 EnrollmentId = e.EnrollmentId,
                 StudentId = e.StudentId!,
+                StudentInitials = Utils.GetInitials(e.Student!.Name ?? "N", e.Student!.LastName ?? "N"),
                 FullName = e.Student!.Name + " " + e.Student!.LastName,
                 Email = e.Student!.Email!,
                 Cellphone = e.Student!.Cellphone!,
                 Sexo = e.Student!.Sexo,
-                Ethnic = e.Student!.Ethnic! ,
+                Ethnic = e.Student!.Ethnic!,
+                Status = e.Status,
+                EnrollmentDate = e.EnrollmentDate,
+                WithdrawDate = e.WithdrawDate
             });
 
         var viewModel = new CourseDetailsViewModel
@@ -834,7 +867,7 @@ public class CourseController : Controller
                 if (totalHorasCurso > 0) porcentajeAsistencia = Math.Round((totalHorasAsistidas / totalHorasCurso) * 100, 2);
             }
 
-            // 2. RECUPERAR TODOS LOS CORTES DINÁMICOS
+            // Los rangos de fecha de cada corte permiten agrupar las sesiones de asistencia.
             var cortesAcademicos = await _context.AcademicTerms
                 .Where(at => at.CourseId == courseid)
                 .Include(at => at.Assignments)
@@ -842,6 +875,61 @@ public class CourseController : Controller
                 .OrderBy(at => at.TermId)
                 .ToListAsync();
 
+            var attendanceSessions = detallesAsistencia
+                .OrderByDescending(detail => detail.Attendance!.Date)
+                .Select(detail =>
+                {
+                    var statusCode = (detail.Status ?? string.Empty).Trim().ToUpperInvariant();
+                    var sessionDate = detail.Attendance!.Date;
+                    var academicTerm = cortesAcademicos.FirstOrDefault(term =>
+                        sessionDate >= DateOnly.FromDateTime(term.StartDate) &&
+                        sessionDate <= DateOnly.FromDateTime(term.EndDate));
+                    var (statusLabel, statusKey) = statusCode switch
+                    {
+                        "P" or "PRESENTE" or "PRESENT" => ("Presente", "present"),
+                        "A" or "AUSENTE" or "ABSENT" => ("Ausente", "absent"),
+                        "J" or "JUSTIFICADO" or "EXCUSED" => ("Justificada", "justified"),
+                        "T" or "L" or "TARDANZA" or "LATE" => ("Tardanza", "late"),
+                        _ => ("Ausente", "absent")
+                    };
+
+                    return new
+                    {
+                        date = sessionDate.ToString("dd/MM/yyyy"),
+                        topic = detail.Attendance.Topic,
+                        status = statusLabel,
+                        statusKey,
+                        termId = academicTerm?.TermId.ToString() ?? "none",
+                        termName = academicTerm?.Name ?? "Sin parcial",
+                        observation = string.IsNullOrWhiteSpace(detail.Observation) ? "Sin registro" : detail.Observation
+                    };
+                })
+                .ToList();
+
+            var attendanceSummary = new
+            {
+                totalSessions = attendanceSessions.Count,
+                present = attendanceSessions.Count(session => session.statusKey == "present" || session.statusKey == "late"),
+                absent = attendanceSessions.Count(session => session.statusKey == "absent"),
+                justified = attendanceSessions.Count(session => session.statusKey == "justified"),
+                late = attendanceSessions.Count(session => session.statusKey == "late")
+            };
+
+            var attendanceByTerm = attendanceSessions
+                .GroupBy(session => new { session.termId, session.termName })
+                .Select(group => new
+                {
+                    termId = group.Key.termId,
+                    termName = group.Key.termName,
+                    totalSessions = group.Count(),
+                    present = group.Count(session => session.statusKey == "present" || session.statusKey == "late"),
+                    absent = group.Count(session => session.statusKey == "absent"),
+                    justified = group.Count(session => session.statusKey == "justified"),
+                    percentage = group.Count() == 0 ? 0 : Math.Round((decimal)group.Count(session => session.statusKey == "present" || session.statusKey == "late") / group.Count() * 100, 2)
+                })
+                .ToList();
+
+            // 2. RECUPERAR TODOS LOS CORTES DINÁMICOS
             // 3. PROCESAR CORTES EN UN CICLO DINÁMICO
 
             int cantidadCortes = cortesAcademicos.Count;
@@ -894,6 +982,9 @@ public class CourseController : Controller
             var responseData = new
             {
                 porcentajeAsistencia = porcentajeAsistencia,
+                attendanceSummary,
+                attendanceSessions,
+                attendanceByTerm,
                 notaFinal = notaFinalGlobal,
                 cortes = listaCortesProcesados // Array dinámico de N cortes
             };
@@ -986,7 +1077,69 @@ public class CourseController : Controller
         byte[] pdfBytes = document.GeneratePdf();
         return File(pdfBytes, "application/pdf");
     }
+    [HttpPost("/Course/{courseid}/Chat")]
+    public async Task AiChatSendMessage(int courseid, [FromBody] ChatRequestDto chatRequest)
+    {
+        if (chatRequest == null || string.IsNullOrWhiteSpace(chatRequest.Message))
+        {
+            return;
+        }
+        Response.Headers.Append("Content-Type", "text/event-stream");
+        Response.Headers.Append("Cache-Control", "no-cache");
+        Response.Headers.Append("Connection", "keep-alive");
+        var bufferingFeature = HttpContext.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpResponseBodyFeature>();
+        if (bufferingFeature != null)
+        {
+            bufferingFeature.DisableBuffering();
+        }
 
-  
+        var responseStream = Response.Body;
+        try
+        {
+            // 2. Consumir el flujo asíncrono del servicio (codificado en Base64 para preservar espacios y saltos de línea Markdown)
+            await foreach (var chunk in _chatAiService.ResponseStreamAsync(courseid, chatRequest))
+            {
+                string base64Chunk = Convert.ToBase64String(Encoding.UTF8.GetBytes(chunk));
+                var bytes = Encoding.UTF8.GetBytes($"data: {base64Chunk}\n\n");
+                await responseStream.WriteAsync(bytes);
+                await responseStream.FlushAsync(); // Forzar el envío inmediato al cliente
+            }
+        }
+        catch (Exception ex)
+        {
+            // Enviar evento de error al cliente en caso de fallo
+            string base64Error = Convert.ToBase64String(Encoding.UTF8.GetBytes(ex.Message));
+            var errorBytes = Encoding.UTF8.GetBytes($"event: error\ndata: {base64Error}\n\n");
+            await responseStream.WriteAsync(errorBytes);
+            await responseStream.FlushAsync();
+        } 
+    }
+    [HttpPost("/Course/{courseid}/ClearChat")]
+    public async Task<IActionResult> ClearChat(int courseid)
+    {
+        await _chatAiService.ClearChatSessionAsync(courseid);
+        return Ok();
+    }
+    [HttpGet("/Course/{courseid}/ChatHistory")]
+    public async Task<IActionResult> GetChatHistory(int courseid)
+    {
+        var session = await _chatAiService.GetChatsSessionAsync(courseid);
+        if (session == null || session.Messages == null)
+        {
+            return Json(new List<object>());
+        }
+        var messages = session.Messages
+            .OrderBy(m => m.Timestamp)
+            .Select(m => new {
+                role = m.Role,
+                content = m.Content,
+                mode = m.Mode,
+                timestamp = m.Timestamp
+            })
+            .ToList();
+        return Json(messages);
+    }
+
+
 }
 

@@ -36,4 +36,5 @@ public class AcademicTerm
     // PROPIEDAD COMPUTADA (Opcional, útil para validaciones)
     [NotMapped]
     public bool IsValidConfiguration => (AccumulatedWeight + ExamWeight) == 100;
+    public virtual ProgrammaticProgress? ProgrammaticProgress { get; set; } = null!;
 }

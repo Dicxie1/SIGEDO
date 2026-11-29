@@ -1,0 +1,122 @@
+﻿@model Asistencia.Models.ViewModels.ProgrammaticProgressViewModel
+@{
+    double retention = Model.Initial.Total == 0
+        ? 0
+        : Math.Round((double)Model.Final.Total / Model.Initial.Total * 100, 1);
+}
+<div class="card border-0 shadow-sm mb-2">
+    <div class="card-header bg-white py-3">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h5 class="fw-bold mb-1">
+                    <i class="fas fa-chart-bar text-primary me-2"></i>
+                    Estadísticas Académicas
+                </h5>
+                <small class="text-muted">
+                    Indicadores cuantitativos correspondientes al corte seleccionado.
+                </small>
+            </div>
+            <span class="badge bg-primary-subtle text-primary px-3 py-2">
+                @Model.TermName
+            </span>
+        </div>
+    </div>
+    <div class="card-body">
+        <!-- Resumen -->
+        <div class="row mb-1">
+            <div class="col-4 col-md-3 mb-1">
+                <div class="alert alert-primary mb-0">
+                    <strong>Retención</strong>
+                    <h4 class="mb-0">@retention%</h4>
+                </div>
+            </div>
+            <div class=" col-4 col-md-3 mb-1">
+                <div class="alert alert-success mb-0">
+                    <strong>Aprobación</strong>
+                    <h4 class="mb-0">@Model.ApprovedPct.Total%</h4>
+                </div>
+            </div>
+            <div class="col-4 col-md-3 mb-1">
+                <div class="alert alert-danger mb-0">
+                    <strong>Reprobación</strong>
+                    <h4 class="mb-0">@Model.FailedPct.Total%</h4>
+                </div>
+            </div>
+            <div class="col-4 col-md-3 mb-1">
+                <div class="alert alert-warning mb-0">
+                    <strong>No examinados</strong>
+                    <h4 class="mb-0">@Model.NotExamined.Total</h4>
+                </div>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle text-center statistics-table">
+                <thead>
+                    <tr>
+                        <th colspan="3" class="bg-primary-subtle text-primary">
+                            Matrícula Inicial
+                        </th>
+                        <th colspan="3" class="bg-info-subtle text-info">
+                            Matrícula Final
+                        </th>
+                        <th colspan="3" class="bg-success-subtle text-success">
+                            Aprobados
+                        </th>
+                        <th colspan="3" class="bg-success-subtle text-success">
+                            % Aprobados
+                        </th>
+                        <th colspan="3" class="bg-danger-subtle text-danger">
+                            Reprobados
+                        </th>
+                        <th colspan="3" class="bg-danger-subtle text-danger">
+                            % Reprobados
+                        </th>
+                        <th colspan="3" class="bg-warning-subtle text-warning">
+                            No Examinados
+                        </th>
+                    </tr>
+                    <tr>
+                        @for(int i=0;i<7;i++)
+                        {
+                            <th>H</th>
+                            <th>M</th>
+                            <th>T</th>
+                        }
+
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>@Model.Initial.Male</td>
+                        <td>@Model.Initial.Female</td>
+                        <td class="fw-bold">@Model.Initial.Total</td>
+
+                        <td>@Model.Final.Male</td>
+                        <td>@Model.Final.Female</td>
+                        <td class="fw-bold">@Model.Final.Total</td>
+
+                        <td>@Model.Approved.Male</td>
+                        <td>@Model.Approved.Female</td>
+                        <td class="fw-bold">@Model.Approved.Total</td>
+
+                        <td>@Model.ApprovedPct.Male%</td>
+                        <td>@Model.ApprovedPct.Female%</td>
+                        <td class="fw-bold">@Model.ApprovedPct.Total%</td>
+
+                        <td>@Model.Failed.Male</td>
+                        <td>@Model.Failed.Female</td>
+                        <td class="fw-bold">@Model.Failed.Total</td>
+
+                        <td>@Model.FailedPct.Male%</td>
+                        <td>@Model.FailedPct.Female%</td>
+                        <td class="fw-bold">@Model.FailedPct.Total%</td>
+
+                        <td>@Model.NotExamined.Male</td>
+                        <td>@Model.NotExamined.Female</td>
+                        <td class="fw-bold">@Model.NotExamined.Total</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

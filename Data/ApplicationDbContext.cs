@@ -34,7 +34,9 @@ public class ApplicationDbContext: IdentityDbContext<ApplicationUser>
     public DbSet<GameSession> GameSessions => Set<GameSession>();
     public DbSet<TeacherEvent> TeacherEvents => Set<TeacherEvent>();
     public DbSet<Teacher> Teachers => Set<Teacher>();
-
+    public DbSet<ChatsSession> ChatsSessions => Set<ChatsSession>();
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+    public DbSet<ProgrammaticProgress> programmaticProgresses => Set<ProgrammaticProgress>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -100,6 +102,19 @@ public class ApplicationDbContext: IdentityDbContext<ApplicationUser>
             .IsUnique();
         // add schedule configuration 
         modelBuilder.ApplyConfiguration(new ScheduleConfiguration());
+
+        // configuracion 1:1 Course ChatSession
+        modelBuilder.Entity<Course>()
+            .HasOne(c => c.ChatsSession)
+            .WithOne(s => s.Course)
+            .HasForeignKey<ChatsSession>(s => s.CourseId)
+            .OnDelete(DeleteBehavior.Cascade);
+        // configuracion 1:1 AcademicTerm and ProgrammaticProgress
+        modelBuilder.Entity<AcademicTerm>()
+    .HasOne(t => t.ProgrammaticProgress)
+    .WithOne(p => p.Term)
+    .HasForeignKey<ProgrammaticProgress>(p => p.TermID)
+    .OnDelete(DeleteBehavior.Cascade);
     }
   
 }

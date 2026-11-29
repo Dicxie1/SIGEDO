@@ -165,4 +165,60 @@ public async Task<IActionResult> AssessmentDetails(int id) // id = AssignmentId
     };
     return View("AssessmentDetails",model);
 }
+    [HttpGet("/Assigment/GetAssignmentById/{assignmentId}")]
+    public async Task<JsonResult> GetAssignmentById(int assignmentId)
+    {
+        var assignment = await _context.Assignments
+            .FirstOrDefaultAsync(a => a.AssignmentId == assignmentId);
+
+        if (assignment == null)
+            return Json(new { success = false, message = "Asignación no encontrada" });
+
+        return Json(new
+        {
+            success = true,
+            data = new
+            {
+                assignment.AssignmentId,
+                assignment.Title,
+                assignment.MaxPoints,
+                assignment.IsExam,
+                assignment.DueDate,
+                assignment.Description,
+                assignment.TermId
+            }
+        });
+    }
+    [HttpPost("/Course/{courseId}/UpdateAssigment")]
+    public async Task<JsonResult> UpdateAssigment(int courseId, [FromBody] Assignment model)
+    {
+        if (!ModelState.IsValid)
+        {
+            return Json(new { success = false, message = "Datos inválidos" });
+        }
+
+        try
+        {
+            var existing = await _context.Assignments.FindAsync(model.AssignmentId);
+            if (existing == null)
+            {
+                return Json(new { success = false, message = "Asignación no encontrada" });
+            }
+
+            // Actualizar campos
+            existing.Title = model.Title;
+            existing.MaxPoints = model.MaxPoints;
+            existing.IsExam = model.IsExam;
+            existing.DueDate = model.DueDate;
+            existing.Description = model.Description;
+            existing.TermId = model.TermId;
+
+            await _context.SaveChangesAsync();
+            return Json(new { success = true, message = "Asignación actualizada correctamente" });
+        }
+        catch (Exception ex)
+        {
+            return Json(new { success = false, message = ex.Message });
+        }
+    }
 }

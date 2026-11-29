@@ -1,22 +1,25 @@
-<!-- Enrollment Course Modal (Empty State) -->
+<!-- Enrollment Course Modal -->
 <div class="modal fade" id="enrollModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
+                <h5 class="modal-title fw-bold">
+                    <i class="fas fa-user-plus text-success me-2"></i>Matricular Estudiantes
+                </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
                 <form id="formEnroll">
                     <input type="hidden" name="CourseId" value="@Model.CourseId" />
                     <div class="mb-3">
-                        <label class="form-label" >Buscar Estudiante (Carnet o Nombre)</label>
-                        <select type="text" id="searchStudent" class="form-control" placeholder="Escriba para buscar..."> 
+                        <label class="form-label fw-semibold" for="enrollDate">Fecha de matrícula</label>
+                        <input type="date" id="enrollDate" class="form-control" value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                        <div class="form-text">Se usará como fecha de inscripción para el cálculo de cortes académicos.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="searchStudent">Buscar Estudiante (Carnet o Nombre)</label>
+                        <select id="searchStudent" class="form-control">
                             <option></option>
-                            <option value="001">001 - Juan Pérez</option>
-                            <option value="002">002 - María González</option>
-                            <option value="003">003 - Carlos Rodríguez</option>
-                            <option value="004">004 - Ana Martínez</option>
-                            <option value="005">005 - Luis Fernández</option>
                         </select>
                     </div>
                     <h6 class="fw-bold">
@@ -27,7 +30,7 @@
                         <div class="text-muted text-center" id="sinSeleccion">
                             No hay estudiantes seleccionados
                         </div>
-        </div>
+                    </div>
                 </form>
             </div>
             <div class="modal-footer">
@@ -37,4 +40,3 @@
         </div>
     </div>
 </div>
-

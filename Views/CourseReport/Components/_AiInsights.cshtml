@@ -1,0 +1,179 @@
+﻿@model Asistencia.Models.ViewModels.ProgrammaticProgressViewModel
+
+<div class="card border-0 shadow-sm mb-4">
+
+    <div class="card-header bg-white">
+
+        <div class="d-flex justify-content-between align-items-center">
+
+            <div>
+
+                <h5 class="fw-bold mb-0">
+
+                    <i class="fas fa-robot text-info me-2"></i>
+
+                    Analítica Académica Inteligente
+
+                </h5>
+
+                <small class="text-muted">
+
+                    Asistente basado en Gemma 4 ejecutándose localmente mediante Ollama.
+
+                </small>
+
+            </div>
+
+            <span class="badge bg-success">
+
+                <i class="fas fa-circle me-1"></i>
+
+                Conectado
+
+            </span>
+
+        </div>
+
+    </div>
+
+    <div class="card-body">
+
+        <!-- Estado -->
+
+        <div class="mb-4">
+
+            <div class="d-flex justify-content-between">
+
+                <strong>
+
+                    Estado del análisis
+
+                </strong>
+
+                <span id="analysisStatus">
+
+                    Analizando...
+
+                </span>
+
+            </div>
+
+            <div class="progress mt-2" style="height:8px;">
+
+                <div id="analysisProgress"
+                     class="progress-bar progress-bar-striped progress-bar-animated"
+                     style="width:0%">
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- Hallazgos -->
+
+        <div class="insight-section">
+
+            <h6>
+
+                <i class="fas fa-chart-line text-primary me-2"></i>
+
+                Hallazgos detectados
+
+            </h6>
+
+            <ul class="list-group list-group-flush" id="findingList">
+
+                <li class="list-group-item">
+
+                    Esperando análisis...
+
+                </li>
+
+            </ul>
+
+        </div>
+
+        <hr>
+
+        <!-- Recomendaciones -->
+
+        <div class="insight-section">
+
+            <h6>
+
+                <i class="fas fa-lightbulb text-warning me-2"></i>
+
+                Recomendaciones
+
+            </h6>
+
+            <ul class="list-group list-group-flush" id="recommendationList">
+
+                <li class="list-group-item">
+
+                    Esperando recomendaciones...
+
+                </li>
+
+            </ul>
+
+        </div>
+
+        <hr>
+
+        <!-- Checklist -->
+
+        <div>
+
+            <h6>
+
+                <i class="fas fa-check-double text-success me-2"></i>
+
+                Elementos recomendados para el informe
+
+            </h6>
+
+            <div class="form-check">
+
+                <input class="form-check-input" disabled type="checkbox">
+
+                <label class="form-check-label">
+
+                    Logros alcanzados
+
+                </label>
+
+            </div>
+
+            <div class="form-check">
+                <input class="form-check-input" disabled type="checkbox">
+                <label class="form-check-label">
+                    Limitaciones
+                </label>
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" disabled type="checkbox">
+                <label class="form-check-label">
+                    Estrategias metodológicas
+                </label>
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" disabled type="checkbox">
+                <label class="form-check-label">
+                    Plan de mejora
+                </label>
+            </div>
+        </div>
+        <hr>
+        <div class="d-grid gap-2">
+            <button class="btn btn-primary">
+                <i class="fas fa-wand-magic-sparkles me-2"></i>
+                Generar Informe con IA
+            </button>
+            <button class="btn btn-outline-secondary">
+                <i class="fas fa-rotate me-2"></i>
+                Regenerar análisis
+            </button>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,202 @@
+﻿@model Asistencia.Models.ViewModels.ProgrammaticProgressViewModel
+
+@{
+    var retention = Model.Initial.Total == 0
+        ? 0
+        : Math.Round((double)Model.Final.Total / Model.Initial.Total * 100, 1);
+
+    var riskStudents = Model.NotExamined.Total + Model.Failed.Total;
+}
+<div class="row g-4 mb-1">
+
+    <!-- Matrícula -->
+
+    <div class="col-xl-2 col-md-4">
+        <div class="card border-0 shadow-sm h-100 kpi-card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <small class="text-muted">
+                            Matrícula
+                        </small>
+                        <h2 class="fw-bold mt-2">
+                            @Model.Initial.Total
+                        </h2>
+                        <small class="text-secondary">
+                            Estudiantes inscritos
+                        </small>
+                    </div>
+                    <div class="kpi-icon bg-primary-subtle">
+                        <i class="fas fa-users text-primary"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Retención -->
+    <div class="col-xl-2 col-md-4">
+        <div class="card border-0 shadow-sm h-100 kpi-card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <small class="text-muted">
+                            Retención
+                        </small>
+                        <h2 class="fw-bold mt-2">
+                            @retention%
+                        </h2>
+                        <small class="text-success">
+                            Permanencia
+                        </small>
+                    </div>
+                    <div class="kpi-icon bg-success-subtle">
+                        <i class="fas fa-chart-line text-success"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Aprobación -->
+    <div class="col-xl-2 col-md-4">
+        <div class="card border-0 shadow-sm h-100 kpi-card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <small class="text-muted">
+                            Aprobados
+                        </small>
+                        <h2 class="fw-bold mt-2">
+                            @Model.ApprovedPct.Total%
+                        </h2>
+                        <small class="text-primary">
+                            Rendimiento positivo
+                        </small>
+                    </div>
+                    <div class="kpi-icon bg-primary-subtle">
+                        <i class="fas fa-circle-check text-primary"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reprobados -->
+
+    <div class="col-xl-2 col-md-4">
+        <div class="card border-0 shadow-sm h-100 kpi-card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <small class="text-muted">
+                            Reprobados
+                        </small>
+                        <h2 class="fw-bold mt-2">
+                            @Model.FailedPct.Total%
+                        </h2>
+                        <small class="text-danger">
+                            Requieren seguimiento
+                        </small>
+                    </div>
+                    <div class="kpi-icon bg-danger-subtle">
+                        <i class="fas fa-triangle-exclamation text-danger"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Riesgo -->
+
+    <div class="col-xl-2 col-md-4">
+
+        <div class="card border-0 shadow-sm h-100 kpi-card">
+
+            <div class="card-body">
+
+                <div class="d-flex justify-content-between">
+
+                    <div>
+
+                        <small class="text-muted">
+
+                            Riesgo
+
+                        </small>
+
+                        <h2 class="fw-bold mt-2">
+
+                            @riskStudents
+
+                        </h2>
+
+                        <small class="text-warning">
+
+                            Casos prioritarios
+
+                        </small>
+
+                    </div>
+
+                    <div class="kpi-icon bg-warning-subtle">
+
+                        <i class="fas fa-user-clock text-warning"></i>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- IA -->
+
+    <div class="col-xl-2 col-md-4">
+
+        <div class="card border-0 shadow-sm h-100 border-start border-4 border-info">
+
+            <div class="card-body">
+
+                <div class="d-flex justify-content-between">
+
+                    <div>
+
+                        <small class="text-muted">
+
+                            IA
+
+                        </small>
+
+                        <h5 class="fw-bold mt-2 text-info">
+
+                            Excelente
+
+                        </h5>
+
+                        <small class="text-secondary">
+
+                            Lista para analizar
+
+                        </small>
+
+                    </div>
+
+                    <div class="kpi-icon bg-info-subtle">
+
+                        <i class="fas fa-robot text-info"></i>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
