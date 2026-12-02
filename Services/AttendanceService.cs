@@ -6,6 +6,7 @@ using Asistencia.Extensions;
 using Asistencia.Models;
 using Asistencia.Models.DTOs;
 using Asistencia.Models.Enums;
+using Asistencia.Models.ViewModels;
 using Microsoft.EntityFrameworkCore;
 using QuestPDF.Fluent;
 using QuestPDF.Infrastructure;
@@ -210,6 +211,341 @@ namespace Asistencia.Services
                 .ToList();
 
             var document = new DailyAttendanceSheetDocument(courseInfo, students);
+            return document.GeneratePdf();
+        }
+
+        public async Task<AttendanceViewDto?> GetSessionDetailViewAsync(int courseId, int attendanceId)
+        {
+            var attendance = await LoadSessionAttendanceAsync(courseId, attendanceId);
+            if (attendance == null || attendance.Course == null)
+            {
+                return null;
+            }
+
+            var subject = await ResolveSubjectAsync(attendance.Course);
+            var orderedDetails = GetOrderedDetails(attendance);
+            var summary = BuildSessionSummary(orderedDetails);
+
+            int percentage = summary.TotalStudents == 0
+                ? 0
+                : (int)Math.Round(((double)(summary.PresentCount + summary.LateCount) / summary.TotalStudents) * 100);
+
+            return new AttendanceViewDto
+            {
+                AttendanceId = attendance.AttendanceId,
+                CourseId = attendance.IdCourse,
+                CourseName = subject?.SubjetName ?? "Asignatura no encontrada",
+                Date = attendance.Date,
+                Topic = attendance.Topic,
+                TotalHours = attendance.TotalHours,
+                AttendancePercentage = percentage,
+                Summary = new AttendanceSummaryDto
+                {
+                    TotalStudents = summary.TotalStudents,
+                    TotalStudentsWomen = summary.TotalWomen,
+                    TotalStudentMen = summary.TotalMen,
+                    PresentCount = summary.PresentCount,
+                    PresentWomen = summary.PresentWomen,
+                    PresentMen = summary.PresentMen,
+                    LateCount = summary.LateCount,
+                    LateWomen = summary.LateWomen,
+                    LateMen = summary.LateMen,
+                    AbsentCount = summary.AbsentCount,
+                    AbsentCountWomen = summary.AbsentWomen,
+                    AbsentCountMen = summary.AbsentMen,
+                    JustifiedCount = summary.ExcusedCount,
+                    JustifiedCountWomen = summary.ExcusedWomen,
+                    JustifiedCountMen = summary.ExcusedMen
+                },
+                AttendanceDetail = orderedDetails
+                    .Select(detail =>
+                    {
+                        var student = detail.Enrollment!.Student!;
+                        return new AttendanceViewDetailDto
+                        {
+                            EnrollmentCode = detail.EnrollmentId,
+                            StudentCode = string.IsNullOrEmpty(student.Id) ? "0" : student.Id,
+                            StudentName = $"{student.Name} {student.LastName}".Trim(),
+                            StudentInitials = Utils.GetInitials(student.Name ?? string.Empty, student.LastName ?? string.Empty),
+                            Status = detail.Status,
+                            HoursAttended = detail.HoursAttended,
+                            Observation = detail.Observation
+                        };
+                    })
+                    .OrderBy(s => s.StudentName)
+                    .ToList()
+            };
+        }
+
+        public async Task<AttendanceUpdateDto?> GetSessionForEditAsync(int courseId, int attendanceId)
+        {
+            var attendance = await _context.Attendances
+                .Include(a => a.AttendanceDetails)
+                    .ThenInclude(d => d.Enrollment)
+                        .ThenInclude(e => e!.Student)
+                .AsNoTracking()
+                .FirstOrDefaultAsync(a => a.AttendanceId == attendanceId && a.IdCourse == courseId);
+
+            if (attendance == null)
+            {
+                return null;
+            }
+
+            return new AttendanceUpdateDto
+            {
+                IdCourse = attendance.IdCourse,
+                AttendanceId = attendance.AttendanceId,
+                Date = attendance.Date,
+                Topic = attendance.Topic,
+                Hours = attendance.TotalHours,
+                AttendanceDetail = attendance.AttendanceDetails
+                    .Where(d => d.Enrollment?.Student != null)
+                    .Select(d => new AttendenceUpdateDetailsDto
+                    {
+                        EnrollmentId = d.Enrollment!.EnrollmentId,
+                        StudentFullName = $"{d.Enrollment.Student!.Name} {d.Enrollment.Student.LastName}".Trim(),
+                        Status = d.Status,
+                        HoursAttended = d.HoursAttended,
+                        Observation = d.Observation
+                    })
+                    .ToList()
+            };
+        }
+
+        public async Task<(bool Success, bool NotFound, string? Message)> UpdateSessionAttendanceAsync(AttendanceUpdateDto model)
+        {
+            var session = await _context.Attendances
+                .Include(a => a.AttendanceDetails)
+                .FirstOrDefaultAsync(a => a.AttendanceId == model.AttendanceId);
+
+            if (session == null)
+            {
+                return (false, true, $"Sesión {model.AttendanceId} no encontrada");
+            }
+
+            session.Date = model.Date;
+            session.Topic = model.Topic;
+            session.TotalHours = model.Hours;
+
+            foreach (var incomingDetail in model.AttendanceDetail)
+            {
+                var dbDetail = session.AttendanceDetails
+                    .FirstOrDefault(d => d.EnrollmentId == incomingDetail.EnrollmentId);
+
+                if (dbDetail != null)
+                {
+                    dbDetail.Status = incomingDetail.Status;
+                    dbDetail.HoursAttended = incomingDetail.HoursAttended;
+                    dbDetail.Observation = incomingDetail.Observation;
+                }
+            }
+
+            try
+            {
+                await _context.SaveChangesAsync();
+                return (true, false, null);
+            }
+            catch (Exception ex)
+            {
+                return (false, false, "Error al actualizar: " + ex.Message);
+            }
+        }
+
+        public async Task<int> GetAttendancePercentageAsync(int enrollmentId)
+        {
+            var enrollment = await _context.Enrollments
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e => e.EnrollmentId == enrollmentId);
+
+            if (enrollment == null)
+            {
+                return 0;
+            }
+
+            decimal totalCourseHours = await GetTotalCourseHoursAsync(enrollment.IdCourse);
+            if (totalCourseHours <= 0)
+            {
+                return 0;
+            }
+
+            decimal attendanceHours = await GetTotalAttendanceHoursAsync(enrollmentId);
+            return (int)Math.Round((attendanceHours * 100) / totalCourseHours);
+        }
+
+        public async Task<decimal> GetTotalCourseHoursAsync(int courseId)
+        {
+            return await _context.Attendances
+                .Where(a => a.IdCourse == courseId)
+                .SumAsync(a => a.TotalHours);
+        }
+
+        public async Task<decimal> GetTotalAttendanceHoursAsync(int enrollmentId)
+        {
+            return await _context.AttendancesDetails
+                .Where(d => d.EnrollmentId == enrollmentId && (d.Status == "P" || d.Status == "T"))
+                .SumAsync(a => a.HoursAttended);
+        }
+
+        public async Task<SessionAttendanceReportModel?> GetSessionReportDataAsync(int courseId, int attendanceId)
+        {
+            var attendance = await LoadSessionAttendanceAsync(courseId, attendanceId);
+            if (attendance == null || attendance.Course == null)
+            {
+                return null;
+            }
+
+            var subject = await ResolveSubjectAsync(attendance.Course);
+            var teacher = attendance.Course.Schedules
+                .Select(s => s.Teacher)
+                .FirstOrDefault(t => t != null);
+
+            var professorName = teacher != null
+                ? $"{teacher.FirstName} {teacher.LastName}".Trim()
+                : "Docente asignado";
+
+            var orderedDetails = GetOrderedDetails(attendance);
+            var summary = BuildSessionSummary(orderedDetails);
+
+            var studentRows = orderedDetails
+                .Select(detail =>
+                {
+                    var student = detail.Enrollment!.Student!;
+                    var statusEnum = MapToEnum(detail.Status);
+                    return new SessionStudentAttendanceRow
+                    {
+                        StudentCode = student.Id,
+                        FullName = $"{student.LastName}, {student.Name}".Trim(' ', ','),
+                        StatusCode = statusEnum.ToLetter(),
+                        StatusLabel = statusEnum.ToFriendlyName(),
+                        StatusColorHex = statusEnum.ToColorHex(),
+                        HoursAttended = detail.HoursAttended,
+                        Observation = detail.Observation ?? string.Empty
+                    };
+                })
+                .ToList();
+
+            double attendancePercentage = summary.TotalStudents == 0
+                ? 0
+                : Math.Round(((double)(summary.PresentCount + summary.LateCount) / summary.TotalStudents) * 100, 1);
+
+            var campus = !string.IsNullOrWhiteSpace(attendance.Course.Classroom?.Location)
+                ? attendance.Course.Classroom.Location
+                : "URACCAN";
+
+            return new SessionAttendanceReportModel
+            {
+                Campus = campus,
+                LogoPath = Path.Combine(_env.WebRootPath ?? string.Empty, "img", "logo.png"),
+                CourseId = attendance.IdCourse,
+                CourseCode = subject?.SubjectId ?? attendance.Course.SubjectId,
+                CourseName = subject?.SubjetName ?? "Asignatura no encontrada",
+                CareerName = subject?.Career?.Name ?? string.Empty,
+                ProfessorName = professorName,
+                Term = $"{attendance.Course.Semester} {attendance.Course.Year}".Trim(),
+                Shift = attendance.Course.Shift,
+                ClassroomName = attendance.Course.Classroom?.ClassroomName ?? "N/D",
+                AttendanceId = attendance.AttendanceId,
+                SessionDate = attendance.Date,
+                Topic = attendance.Topic,
+                TotalHours = attendance.TotalHours,
+                AttendancePercentage = attendancePercentage,
+                Summary = summary,
+                Students = studentRows
+            };
+        }
+
+        private async Task<Models.Attendance?> LoadSessionAttendanceAsync(int courseId, int attendanceId)
+        {
+            return await _context.Attendances
+                .Include(a => a.Course)
+                    .ThenInclude(c => c!.Subject)
+                        .ThenInclude(s => s!.Career)
+                .Include(a => a.Course)
+                    .ThenInclude(c => c!.Classroom)
+                .Include(a => a.Course)
+                    .ThenInclude(c => c!.Schedules)
+                        .ThenInclude(s => s.Teacher)
+                .Include(a => a.AttendanceDetails)
+                    .ThenInclude(ad => ad.Enrollment)
+                        .ThenInclude(e => e!.Student)
+                .AsNoTracking()
+                .FirstOrDefaultAsync(a => a.IdCourse == courseId && a.AttendanceId == attendanceId);
+        }
+
+        private async Task<Subject?> ResolveSubjectAsync(Course course)
+        {
+            if (course.Subject != null || string.IsNullOrWhiteSpace(course.SubjectId))
+            {
+                return course.Subject;
+            }
+
+            return await _context.Subjects
+                .Include(s => s.Career)
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s => s.SubjectId == course.SubjectId);
+        }
+
+        private static List<AttendanceDetail> GetOrderedDetails(Models.Attendance attendance)
+        {
+            return attendance.AttendanceDetails
+                .Where(ad => ad.Enrollment?.Student != null)
+                .OrderBy(ad => ad.Enrollment!.Student!.LastName)
+                .ThenBy(ad => ad.Enrollment!.Student!.Name)
+                .ToList();
+        }
+
+        private SessionAttendanceSummary BuildSessionSummary(IEnumerable<AttendanceDetail> details)
+        {
+            var summary = new SessionAttendanceSummary();
+
+            foreach (var detail in details)
+            {
+                var student = detail.Enrollment!.Student!;
+                var statusEnum = MapToEnum(detail.Status);
+                bool isWoman = student.Sexo == Sex.Femenino;
+                bool isMan = student.Sexo == Sex.Masculino;
+
+                summary.TotalStudents++;
+                if (isWoman) summary.TotalWomen++;
+                else if (isMan) summary.TotalMen++;
+
+                switch (statusEnum)
+                {
+                    case AttendanceStatus.Present:
+                        summary.PresentCount++;
+                        if (isWoman) summary.PresentWomen++;
+                        else if (isMan) summary.PresentMen++;
+                        break;
+                    case AttendanceStatus.Late:
+                        summary.LateCount++;
+                        if (isWoman) summary.LateWomen++;
+                        else if (isMan) summary.LateMen++;
+                        break;
+                    case AttendanceStatus.Excused:
+                        summary.ExcusedCount++;
+                        if (isWoman) summary.ExcusedWomen++;
+                        else if (isMan) summary.ExcusedMen++;
+                        break;
+                    case AttendanceStatus.Absent:
+                        summary.AbsentCount++;
+                        if (isWoman) summary.AbsentWomen++;
+                        else if (isMan) summary.AbsentMen++;
+                        break;
+                }
+            }
+
+            return summary;
+        }
+
+        public async Task<byte[]?> GetSessionAttendancePdfAsync(int courseId, int attendanceId)
+        {
+            var reportData = await GetSessionReportDataAsync(courseId, attendanceId);
+            if (reportData == null)
+            {
+                return null;
+            }
+
+            var document = new SessionAttendanceReportDocument(reportData);
             return document.GeneratePdf();
         }
 
