@@ -112,19 +112,20 @@ namespace Asistencia.Services
 
         public async Task<List<ScheduleItemViewModel>> GetScheduleItemViewModelAsync()
         {
-            var today = DateTime.Today.DayOfWeek;
+            int dayOfWeek = GetIsoDayOfWeek(DateTime.Today.DayOfWeek);
             var now = DateTime.Now.TimeOfDay;
             return await _context.Courses
+                .AsNoTracking()
                 .Include(c => c.Schedules)
                 .Include(c => c!.Subject)
-                .Where(c => c.isActive && c.Schedules.Any(s => s.DayOfWeek == ((int)today) && s.StartTime > now))
+                .Where(c => c.isActive && c.Schedules.Any(s => s.DayOfWeek == dayOfWeek && s.StartTime > now))
                 .Select(c => new ScheduleItemViewModel
                 {
                     SubjectName = c.Subject!.SubjetName,
                     Location = c.Classroom!.ClassroomName,
                     BorderColorClass = "border-primary",
                     StartTime = c.Schedules
-                        .Where(s => s.DayOfWeek == ((int)today) && s.StartTime > now)
+                        .Where(s => s.DayOfWeek == dayOfWeek && s.StartTime > now)
                         .OrderBy(s => s.StartTime)
                         .Select(s => s.StartTime)
                         .FirstOrDefault()
@@ -163,28 +164,34 @@ namespace Asistencia.Services
         }
         public async Task<CurrentClassViewModel?> GetCurrentClassViewModelAsync()
         {
-            var today = DateTime.Today.DayOfWeek;
+            int dayOfWeek = GetIsoDayOfWeek(DateTime.Today.DayOfWeek);
             var now = DateTime.Now.TimeOfDay;
-            var currentClass = await _context.Courses
-                .Where(c => c.isActive && c.Schedules.Any(s => s.DayOfWeek == ((int)today))) 
-                .Select( c => new
+            return await _context.Schedules
+                .AsNoTracking()
+                .Where(s => s.DayOfWeek == dayOfWeek &&
+                            s.StartTime <= now &&
+                            s.EndTime >= now &&
+                            s.Course != null &&
+                            s.Course.isActive)
+                .OrderBy(s => s.StartTime)
+                .Select(s => new CurrentClassViewModel
                 {
-                    Course = c,
-                    MinStartTime = c.Schedules.Where(s => s.DayOfWeek == ((int)today) ).Min( s => s.StartTime),
-                    MaxEndTime = c.Schedules.Where(s => s.DayOfWeek == ((int)today)).Max(s => s.EndTime)
-                } )
-                .Where(x => now >= x.MinStartTime && now <= x.MaxEndTime)
-                .Select(x => new CurrentClassViewModel
-                {
-                   CourseId = x.Course.IdCourse,
-                   CourseName = x.Course.Subject!.SubjetName,
-                   Location = x.Course.Classroom!.ClassroomName,
-                   StartTime = x.Course.Schedules.First(s => s.DayOfWeek == ((int)today) && s.StartTime <= now && s.EndTime >= now).StartTime,
-                   EndTime = x.Course.Schedules.First(s => s.DayOfWeek == ((int)today) && s.StartTime <= now && s.EndTime >= now).EndTime,
-                   StudentCount = x.Course.Enrollments.Count(e => e.Status == EnrollmentStatus.Active)
-                }).FirstOrDefaultAsync();
-            return currentClass;
+                    CourseId = s.Course!.IdCourse,
+                    CourseName = s.Course!.Subject != null
+                        ? s.Course.Subject.SubjetName
+                        : "Asignatura no configurada",
+                    Location = s.Course!.Classroom != null
+                        ? s.Course.Classroom.ClassroomName
+                        : "Aula no asignada",
+                    StartTime = s.StartTime,
+                    EndTime = s.EndTime,
+                    StudentCount = s.Course!.Enrollments
+                        .Count(e => e.Status == EnrollmentStatus.Active)
+                })
+                .FirstOrDefaultAsync();
         }
+
+        private static int GetIsoDayOfWeek(DayOfWeek day) => day == DayOfWeek.Sunday ? 7 : (int)day;
         private AgendaItemType MapColorToAgendaType(string colorTheme)
         {
             return colorTheme switch

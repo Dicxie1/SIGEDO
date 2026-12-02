@@ -10,7 +10,7 @@ public class DashboardViewModel
     public int? studentCount {get; set;}
     public int TotalStudenActive { get; set; }
     public int StudentAtRiskAttendance { get; set; }
-    public CurrentClassViewModel CurrentClass { get; set; } = new CurrentClassViewModel();
+    public CurrentClassViewModel? CurrentClass { get; set; }
     public List<PedingAssigmentItem> PedingAssigmentItems { get; set; } = new List<PedingAssigmentItem>();
     public List<CourseListItemViewModel> CourseActive { get; set; } = new();
     public List<ScheduleItemViewModel> TodaySchedule { get; set; } = new();
