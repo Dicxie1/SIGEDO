@@ -68,6 +68,7 @@ public class GradebookController : Controller
     {
         // 1. OBTENCIÓN DE DATOS (Responsabilidad del Controlador: Orquestar DB)
         var course = await _context.Courses
+            .Include(c => c.Classroom)
             .Include(c => c.Subject)
             .FirstOrDefaultAsync( c => c.IdCourse == id);
         if (course == null) return NotFound();
@@ -94,14 +95,6 @@ public class GradebookController : Controller
         string fileName = $"Notas_{course.IdCourse}_{DateTime.Now:yyyyMMdd}.xlsx";
         return File(fileContent, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
     }
-     public async Task<IActionResult> TestExcel(int id)
-    {
-        // 2. GENERACIÓN DEL ARCHIVO (Responsabilidad del Servicio)
-        byte[] fileContent = _exportService.GenerateExportReport(null!, null!, null!);
-
-        // 3. ENTREGA DEL RESULTADO (Responsabilidad del Controlador: HTTP)
-        string fileName = $"Notas_{id}_{DateTime.Now:yyyyMMdd}.xlsx";
-        return File(fileContent, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
-    }
+    
 
 }

@@ -1,15 +1,15 @@
 ﻿using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
-namespace Asistencia.Documents.Gradebook
+namespace Asistencia.Documents.Gradebook.Pdf
 {
-    public class GradebookPDFTable : IComponent
+    public class GradebookTable : IComponent
     {
         private readonly string UraccanBlue = "#003876";
         private readonly string UraccanOrange = "#F7931E";
         private readonly string BorderColorLight = Colors.Grey.Lighten2;
         GradebookViewModel? _gradebook;
-        public GradebookPDFTable(GradebookViewModel? gradebook)
+        public GradebookTable(GradebookViewModel? gradebook)
         {
             _gradebook = gradebook;
         }

@@ -9,7 +9,6 @@ class ExcelPrueba : IGradebookExportService
          using (var workbook = new XLWorkbook())
         {
             var ws = workbook.Worksheets.Add("Sábana de Notas");
-
             var encabezado = ws.Range("A2:A5");
             encabezado.Style.Alignment.TextRotation = 90;
             ws.Merge().Value ="Trabajo Sistema Red";
