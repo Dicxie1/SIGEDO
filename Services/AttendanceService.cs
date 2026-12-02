@@ -1,11 +1,14 @@
 ﻿using Asistencia.Data;
 using Asistencia.Documents.Attendance.Models;
+using Asistencia.Documents.Attendance.Pdf;
 using Asistencia.Documents.Attendance.Spreadsheet;
 using Asistencia.Extensions;
 using Asistencia.Models;
 using Asistencia.Models.DTOs;
 using Asistencia.Models.Enums;
 using Microsoft.EntityFrameworkCore;
+using QuestPDF.Fluent;
+using QuestPDF.Infrastructure;
 namespace Asistencia.Services
 {
     public class AttendanceService
@@ -155,6 +158,61 @@ namespace Asistencia.Services
                 _ => AttendanceStatus.Absent // Valor por defecto si no reconoce el string
             };
         }
+        public async Task<byte[]> GetAttendanceCoursePdfAsync(int courseId)
+        {
+            // Obtener datos para el reporte PDF
+            var reportData = await GetReportDataAsync(courseId);
+            var document = new CourseAttendanceReportDocument(reportData);
+            return document.GeneratePdf();
+        }
+
+        public async Task<byte[]> GetAttendanceDailyPdfAsync(int attendanceId)
+        {
+            // Obtener datos para la hoja diaria de asistencia
+            var attendance = await _context.Attendances
+                .Include(a => a.Course)
+                    .ThenInclude(c => c.Subject)
+                .Include(a => a.AttendanceDetails)
+                    .ThenInclude(ad => ad.Enrollment)
+                        .ThenInclude(e => e.Student)
+                .AsNoTracking()
+                .FirstOrDefaultAsync(a => a.AttendanceId == attendanceId);
+
+            if (attendance == null) throw new Exception("Registro de asistencia no encontrado");
+
+            var courseInfo = new CourseAttendance
+            {
+                Career = "N/A",
+                Regimen = "N/A",
+                Modality = "N/A",
+                AcademicYear = DateTime.Now.Year,
+                Year = DateTime.Now.Year,
+                Semester = "N/A",
+                Shift = "N/A",
+                Section = "N/A",
+                Grade = "N/A",
+                Campus = "URACCAN",
+                CourseCode = attendance.Course?.IdCourse.ToString() ?? "N/A",
+                CourseName = attendance.Course?.Subject?.SubjetName ?? "Curso no encontrado",
+                TeacherName = "Dicxie Danuard Madrigal"
+            };
+
+            var students = attendance.AttendanceDetails
+                .Select(ad => new StudentInfo
+                {
+                    Code = ad.Enrollment?.Student?.Id ?? "N/A",
+                    FullName = $"{ad.Enrollment?.Student?.LastName}, {ad.Enrollment?.Student?.Name}",
+                    AttendanceStatus = ad.Status,
+                    HoursAttended = (int)ad.HoursAttended,
+                    Note = ad.Observation ?? ""
+                })
+                .OrderBy(s => s.FullName)
+                .ToList();
+
+            var document = new DailyAttendanceSheetDocument(courseInfo, students);
+            return document.GeneratePdf();
+        }
+
         public async Task<byte[]> GetAttendanceExcelAsync(int courseId)
         {
             // 1. Obtener los datos crudos de la base de datos (PostgreSQL)

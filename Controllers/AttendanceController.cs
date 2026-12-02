@@ -200,7 +200,7 @@ public class AttendanceController: Controller
             return Json(new { success = false, message = "Error al actualizar: " + ex.Message });
         }
     }
-    [HttpGet]
+    [HttpGet("/Course/{courseid}/Attendance/Export/Excel")]
     public async Task<IActionResult> GetExcelBook(int courseid)
     {
         if (courseid == 0) return NoContent();
@@ -209,6 +209,26 @@ public class AttendanceController: Controller
         string contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
         string fileName = $"Sabana_Asistencia_Curso_{courseid}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
         return File(document, contentType, fileName);
+    }
+
+    [HttpGet("/Course/{courseid}/Attendance/Export/PDF")]
+    public async Task<IActionResult> GetAttendancePdf(int courseid)
+    {
+        if (courseid == 0) return NoContent();
+        var service = new AttendanceService(_context, _env);
+        var pdfBytes = await service.GetAttendanceCoursePdfAsync(courseid);
+        string fileName = $"Reporte_Asistencia_Curso_{courseid}_{DateTime.Now:yyyyMMdd_HHmm}.pdf";
+        return File(pdfBytes, "application/pdf", fileName);
+    }
+
+    [HttpGet("/Course/{courseid}/Attendance/{attendanceId}/Export/DailyPDF")]
+    public async Task<IActionResult> GetDailyAttendancePdf(int courseid, int attendanceId)
+    {
+        if (courseid == 0 || attendanceId == 0) return NoContent();
+        var service = new AttendanceService(_context, _env);
+        var pdfBytes = await service.GetAttendanceDailyPdfAsync(attendanceId);
+        string fileName = $"Hoja_Asistencia_Diaria_{courseid}_{attendanceId}_{DateTime.Now:yyyyMMdd_HHmm}.pdf";
+        return File(pdfBytes, "application/pdf", fileName);
     }
     public async Task<int> AttendancePercentageAsync(int enrollmentId)
     {
