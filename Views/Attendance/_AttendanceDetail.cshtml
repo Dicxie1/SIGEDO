@@ -24,8 +24,18 @@
                     Reporte
                 </button>
                 <div class="dropdown-menu" aria-labelledby="dropdownReport">
-                    <button class="dropdown-item" onclick="previsualizarStat(@Model.CourseId, @Model.AttendanceId)">Copiar Portapapel</button>
-                    <button class="dropdown-item" onclick="exportarStat(@Model.CourseId, @Model.AttendanceId)">Descargar Reporte</button>
+                    <button class="dropdown-item" onclick="previsualizarStat(@Model.CourseId, @Model.AttendanceId)">
+                        <i class="fas fa-copy text-secondary me-2"></i> Copiar Portapapel
+                    </button>
+                    <button class="dropdown-item" onclick="exportarStat(@Model.CourseId, @Model.AttendanceId)">
+                        <i class="fas fa-download text-success me-2"></i> Descargar Reporte
+                    </button>
+                    <div class="dropdown-divider"></div>
+                    <a class="dropdown-item"
+                       href="@Url.Action("GetDailyAttendancePdf", "Attendance", new { courseid = Model.CourseId, attendanceId = Model.AttendanceId })"
+                       target="_blank">
+                        <i class="fas fa-file-pdf me-2 text-danger"></i> Descargar Hoja Diaria PDF
+                    </a>
                 </div>
             </div>
 

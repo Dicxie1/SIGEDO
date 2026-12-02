@@ -22,6 +22,12 @@
                        class="btn btn-success rounded-pill fw-bold shadow-sm">
                     <i class="fas fa-file-excel me-2"></i>Descargar Sábana (.xlsx)
                 </a>
+                <a href="@Url.Action("GetAttendancePdf", "Attendance", new { courseid = Model?.CourseId })"
+                       class="btn btn-danger rounded-pill fw-bold shadow-sm"
+                       target="_blank"
+                       title="Descargar reporte de asistencia en PDF">
+                    <i class="fas fa-file-pdf me-2"></i>Descargar PDF
+                </a>
             </div>
             <div class="card-body">
                 <canvas id="attendanceTrendChart" style="max-height: 300px;"></canvas>
@@ -128,6 +134,14 @@
                                                 <li>
                                                     <a class="dropdown-item" href="@Url.Action("AttendanceDetail", "Attendance", new{courseid= Model.CourseId, attendance = session.Id})">
                                                         <i class="fas fa-eye me-2 text-primary"></i> Ver Detalle
+                                                    </a>
+                                                </li>
+                                                <li><h6 class="dropdown-header">Exportar</h6></li>
+                                                <li>
+                                                    <a class="dropdown-item"
+                                                       href="@Url.Action("GetDailyAttendancePdf", "Attendance", new { courseid = Model.CourseId, attendanceId = session.Id })"
+                                                       target="_blank">
+                                                        <i class="fas fa-file-pdf me-2 text-danger"></i> Descargar Hoja Diaria PDF
                                                     </a>
                                                 </li>
                                                 <li><h6 class="dropdown-header">Estadística</h6></li>
