@@ -4,15 +4,15 @@ using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using SixLabors.Fonts;
 using System.Drawing.Text;
-namespace Asistencia.Documents.Attendance;
+namespace Asistencia.Documents.Attendance.Pdf;
 
-public class AttendanceDocument : IDocument
+public class CourseAttendanceReportDocument : IDocument
 {
     private readonly AttendanceReportModel _model = new AttendanceReportModel();
     private readonly string UraccanBlue = "#003876";
     private readonly string UraccanOrange = "#F7931E";
 
-    public AttendanceDocument( AttendanceReportModel model)
+    public CourseAttendanceReportDocument( AttendanceReportModel model)
     {
         _model = model;
     }
@@ -53,7 +53,6 @@ public class AttendanceDocument : IDocument
                 sub.RelativeItem().Row(row =>
                 {
                     // Logo (Placeholder) - Reemplaza con tu ruta real
-                   
                     row.RelativeItem().Column(col =>
                     {
                         col.Item().Text("Sistema de Gestión Académica").FontSize(10).FontColor(Colors.Grey.Medium);
