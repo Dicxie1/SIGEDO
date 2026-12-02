@@ -1,6 +1,6 @@
 ﻿using ClosedXML.Excel;
 using Asistencia.Models.DTOs;
-namespace Asistencia.Documents.Gradebook
+namespace Asistencia.Documents.Attendance.Spreadsheet
 {
     public class ExcelAttendanceGenerator
     {
@@ -11,7 +11,7 @@ namespace Asistencia.Documents.Gradebook
             int totalColumns = 15;
             int colTotalAbsent = 0;
             var titleRange = worksheet.Range(1, 1, 1, totalColumns);
-            if (!string.IsNullOrEmpty(data.LogoPath) && System.IO.File.Exists(data.LogoPath))
+            if (!string.IsNullOrEmpty(data.LogoPath) && File.Exists(data.LogoPath))
             {
                 var logo = worksheet.AddPicture(data.LogoPath)
                             .MoveTo(worksheet.Cell(1, 1), 5, 5); // Insertar en A1 con 5px de margen

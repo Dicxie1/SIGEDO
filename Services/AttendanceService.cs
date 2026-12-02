@@ -1,6 +1,6 @@
 ﻿using Asistencia.Data;
 using Asistencia.Documents.Attendance.Models;
-using Asistencia.Documents.Gradebook;
+using Asistencia.Documents.Attendance.Spreadsheet;
 using Asistencia.Extensions;
 using Asistencia.Models;
 using Asistencia.Models.DTOs;

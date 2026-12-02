@@ -1,6 +1,4 @@
 using Asistencia.Data;
-using Asistencia.Documents.Gradebook;
-using Asistencia.Models;
 using Asistencia.Models.ViewModels;
 using Asistencia.Services;
 using Microsoft.AspNetCore.Mvc;
