@@ -418,8 +418,17 @@ CONTEXTO ACADÉMICO:
             if (string.IsNullOrEmpty(text)) return string.Empty;
             return text.Replace("|", "\\|").Replace("\n", " ");
         }
-        public string GetTermAverageSummaryContext(TermAverageSummaryDto termAverage)
+        public string GetTermAverageSummaryContext(TermAverageSummaryDto? termAverage)
         {
+            if (termAverage is null)
+            {
+                return """
+            ## 📈 Promedio General: no disponible
+
+            Este parcial no tiene actividades evaluativas registradas,
+            por lo que no es posible calcular su promedio. No infieras porcentajes.
+            """;
+            }
             StringBuilder sb = new StringBuilder();
             sb.AppendLine($"## 📈 Promedio General: {termAverage.TermName}");
             sb.AppendLine();
