@@ -24,9 +24,16 @@
                 aria-expanded="false">
                     <i class="fas fa-cog"></i> Opciones
                 </button>
-                <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 mt-2" aria-labelledby="dropdownMenuButton">
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 mt-1" aria-labelledby="dropdownMenuButton">
                     <li>
-                        <h6 class="dropdown-header text-uppercase fs-7 fw-bold text-muted">Exportar Datos</h6>
+                        <h6 class="dropdown-header fs-6 fw-bold text-muted">Exportar Datos</h6>
+                    </li>
+                    <li>
+                        <a href="@Url.Action("GetAttendancePdf", "Attendance", new { courseid = Model.CourseId })"
+                           class="dropdown-item d-flex align-items-center gap-2 py-2"
+                           target="_blank">
+                            <i class="fas fa-file-pdf text-danger fs-5"></i> Asistencia del Curso (PDF)
+                        </a>
                     </li>
                     <li>
                         <a class="dropdown-item d-flex align-items-center gap-2 py-2"
@@ -38,7 +45,7 @@
                     </li>
                     <li><hr class="dropdown-divider"></li>
                     <li>
-                        <h6 class="dropdown-header text-uppercase fs-7 fw-bold text-muted">Seguimiento Académico</h6>
+                        <h6 class="dropdown-header fs-6 fw-bold text-muted">Seguimiento Académico</h6>
                     </li>
                     <li>
                         <a class="dropdown-item d-flex align-items-center gap-2 py-2"

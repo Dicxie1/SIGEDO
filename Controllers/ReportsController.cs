@@ -1,4 +1,5 @@
 ﻿using Asistencia.Documents.Attendance;
+using Asistencia.Documents.Attendance.Pdf;
 using Asistencia.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -29,7 +30,7 @@ namespace Asistencia.Controllers
                 var reportModel = await _reportService.GetReportDataAsync(courseId);
 
                 // 2. Generar el Documento QuestPDF
-                var document = new AttendanceDocument(reportModel);
+                var document = new CourseAttendanceReportDocument(reportModel);
 
                 // Generar los bytes del PDF
                 byte[] pdfBytes = document.GeneratePdf();
@@ -63,7 +64,7 @@ namespace Asistencia.Controllers
             try
             {
                 var reportModel = await _reportService.GetReportDataAsync(courseId);
-                var document = new AttendanceDocument(reportModel);
+                var document = new CourseAttendanceReportDocument(reportModel);
                 byte[] pdfBytes = document.GeneratePdf();
 
                 // Al no pasarle el 'fileName', el navegador intentará abrirlo en una pestaña nueva (Preview)

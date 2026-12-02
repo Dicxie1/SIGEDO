@@ -13,6 +13,7 @@ using Microsoft.EntityFrameworkCore;
 using QRCoder.Extensions;
 using QuestPDF.Fluent;
 using System.Text;
+using Asistencia.Documents.Attendance.Pdf;
 namespace Asistencia.Controllers;
 
 public class CourseController : Controller
@@ -283,52 +284,67 @@ public class CourseController : Controller
     [HttpGet("/Course/{courseId}/Attendance")]
     public async Task<IActionResult> Imprint(string courseId)
     {
+        if (!int.TryParse(courseId, out int parsedCourseId))
+        {
+            return BadRequest();
+        }
+
         var course = await _context.Courses
             .Include(c => c.Classroom)
+            .Include(c => c.Schedules)
+                .ThenInclude(s => s.Teacher)
             .Include(c => c.Subject)
-            .ThenInclude(c => c!.Career)
-            .Include(e => e.Enrollments)
-                .ThenInclude(s => s.Student)
-                .Where(c => c.IdCourse.ToString() == courseId)
-                .FirstOrDefaultAsync();
-        
-         var header = new CourseAttendance
-         {
-            Career = course!.Subject!.Career!.Name,
+                .ThenInclude(s => s!.Career)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.IdCourse == parsedCourseId);
+
+        if (course == null || course.Subject == null)
+        {
+            return NotFound();
+        }
+
+        var teacher = course.Schedules
+            .Select(s => s.Teacher)
+            .FirstOrDefault(t => t != null);
+
+        var header = new CourseAttendance
+        {
+            Career = course.Subject.Career?.Name ?? "N/D",
             Regimen = "Semestral",
             Modality = "Presencial",
-            AcademicYear = course.Subject!.AcademiYear,
+            AcademicYear = course.Subject.AcademiYear,
             Year = course.Year,
-            Semester = course.Subject!.Semester!,
-            Shift = "Matutino",
-            Section = course.Classroom!.ClassroomName!,
+            Semester = course.Subject.Semester,
+            Shift = string.IsNullOrWhiteSpace(course.Shift) ? "N/D" : course.Shift,
+            Section = course.Classroom?.ClassroomName ?? "N/D",
             Grade = "Pregrado",
-            Campus = "URACCAN - Recinto Bilwi",
-            TeacherName = "Dicxie Danuard Madrigal",
-            CourseCode = course.Subject!.SubjectId!,
-            CourseName = course.Subject!.SubjetName!
-         };
+            Campus = !string.IsNullOrWhiteSpace(course.Classroom?.Location)
+                ? course.Classroom.Location
+                : "URACCAN",
+            TeacherName = teacher != null
+                ? $"{teacher.FirstName} {teacher.LastName}".Trim()
+                : "Docente asignado",
+            CourseCode = course.Subject.SubjectId,
+            CourseName = course.Subject.SubjetName
+        };
 
-         var body = await _context.Enrollments
+        var body = await _context.Enrollments
             .Include(e => e.Student)
-            .Where(e => e.IdCourse == course.IdCourse)
-            .Select( e => new StudentInfo
+            .Where(e => e.IdCourse == course.IdCourse && e.Status == EnrollmentStatus.Active && e.Student != null)
+            .OrderBy(e => e.Student!.LastName)
+            .ThenBy(e => e.Student!.Name)
+            .AsNoTracking()
+            .Select(e => new StudentInfo
             {
                 Code = e.StudentId!,
-                FullName = e.Student!.Name + " " + e.Student!.LastName,
+                FullName = $"{e.Student!.LastName}, {e.Student!.Name}".Trim(' ', ','),
                 AttendanceStatus = "Presente",
                 HoursAttended = 0,
                 Note = ""
             }).ToListAsync();
 
-        var document = new AttendanceDocument(header, body);
-         string pdfFileName = $"Attendance_{course.Subject!.SubjectId}_Course_{course.IdCourse}.pdf";
-        // RETORNAR EL ARCHIVO AL NAVEGADOR
-        var stream = new MemoryStream();
-        document.GeneratePdf(stream);
-        stream.Position = 0;
-        byte[] file =document.GeneratePdf();
-        //return File(stream, "application/pdf", pdfFileName);
+        var document = new DailyAttendanceSheetDocument(header, body);
+        byte[] file = document.GeneratePdf();
         return File(file, "application/pdf");
     }
 

@@ -1,5 +1,6 @@
 using Asistencia.Data;
 using Asistencia.Documents;
+using Asistencia.Documents.Themes;
 using Asistencia.Models;
 using Asistencia.Services.Analytics;
 using Asistencia.Services.Interfaces;
@@ -61,6 +62,7 @@ builder.Services.AddScoped<Asistencia.Services.EnrollmentService>();
 builder.Services.AddScoped<Asistencia.Services.Analytics.ProgramaticProgressRagService>();
 builder.Services.AddSignalR();
 // En tu Program.cs o Startup.cs
+builder.Services.AddSingleton<ExcelTheme>();
 builder.Services.AddScoped<IGradebookExportService, ExcelGradeBookDocument>();
 
 builder.Services.AddTransient<AcademicRagService>();
