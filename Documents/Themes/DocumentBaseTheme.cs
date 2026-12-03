@@ -25,6 +25,14 @@
         public virtual string ForestGreenDarkHex { get; } = "#1B6F1B";
         public virtual string ForestGreenDarkestHex { get; } = "#145314";
 
+        // Yellow
+        public virtual string YellowColorHex { get; } = "#FEE500";
+        public virtual string YellowLightestHex { get; } = "#FFFBDA";
+        public virtual string YellowLighterHex { get; } = "#FEF599";
+        public virtual string YellowLightHex { get; } = "#FFED4D";
+        public virtual string YellowDarkHex { get; } = "#D8C300";
+        public virtual string YellowDarkestHex { get; } = "#A59500";
+
         public virtual string TextColorHex { get; } = "#334155";
         public virtual string MutedColorHex { get; } = "#64748B";
         public virtual string BorderColorHex { get; } = "#D1D5DB";
