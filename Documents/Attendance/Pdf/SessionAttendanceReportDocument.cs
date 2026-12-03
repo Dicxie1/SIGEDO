@@ -1,5 +1,6 @@
 using System.Globalization;
 using Asistencia.Documents.Attendance.Models;
+using Asistencia.Documents.Attendance.Pdf.Components;
 using Asistencia.Documents.Themes;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
@@ -37,69 +38,44 @@ namespace Asistencia.Documents.Attendance.Pdf
                 page.PageColor(Colors.White);
                 page.DefaultTextStyle(_theme.BodyTextStyle);
 
-                page.Header().Element(ComposeHeader);
+                page.Header().Component(new AttendanceHeaderComponent(
+                    BuildHeaderModel(),
+                    _theme));
                 page.Content().PaddingVertical(8).Column(col =>
                 {
                     col.Spacing(10);
-                    col.Item().Element(ComposeSessionInfo);
+                    col.Item().Component(new AttendanceCourseInfoComponent(
+                        BuildCourseInfoModel(),
+                        _theme));
                     col.Item().Element(ComposeSummaryCards);
                     col.Item().Element(ComposeStudentsTable);
-                    col.Item().PaddingTop(14).ShowEntire().Element(ComposeSignature);
+                    col.Item().PaddingTop(14).ShowEntire().Component(
+                        new AttendanceSignatureComponent(
+                            _model.ProfessorName,
+                            "Docente · Firma y sello",
+                            _theme));
                 });
-                page.Footer().Element(ComposeFooter);
+                page.Footer().Component(new AttendancePageFooterComponent(
+                    _theme,
+                    "P = Presente · T = Tardanza · J = Justificado · A = Ausente"));
             });
         }
 
-        private void ComposeHeader(IContainer container)
+        private AttendancePdfHeaderModel BuildHeaderModel()
         {
-            container.Column(col =>
+            return new AttendancePdfHeaderModel
             {
-                col.Item().Row(row =>
-                {
-                    if (!string.IsNullOrWhiteSpace(_model.LogoPath) && File.Exists(_model.LogoPath))
-                    {
-                        row.ConstantItem(52).AlignMiddle().Image(_model.LogoPath).FitArea();
-                    }
-
-                    row.RelativeItem().PaddingHorizontal(8).AlignMiddle().Column(titleCol =>
-                    {
-                        titleCol.Item().Text(_model.UniversityName)
-                            .Bold()
-                            .FontSize(12)
-                            .FontColor(_theme.PrimaryColorHex);
-
-                        titleCol.Item().Text("REPORTE DE ASISTENCIA POR SESIÓN")
-                            .Bold()
-                            .FontSize(11)
-                            .FontColor(_theme.AccentColorHex);
-
-                        titleCol.Item().Text($"Sistema de Gestión Docente (SIGEDO) · {_model.Campus}")
-                            .FontSize(8)
-                            .FontColor(_theme.MutedColorHex);
-                    });
-
-                    row.ConstantItem(95).AlignMiddle()
-                        .Background(_theme.PrimaryColorLightestHex)
-                        .Border(1)
-                        .BorderColor(_theme.PrimaryColorLightHex)
-                        .Padding(6)
-                        .Column(badge =>
-                        {
-                            badge.Item().AlignCenter().Text($"SESIÓN #{_model.AttendanceId}")
-                                .Bold().FontSize(8).FontColor(_theme.PrimaryColorHex);
-                            badge.Item().AlignCenter().Text(_model.SessionDate.ToString("dd/MM/yyyy"))
-                                .Bold().FontSize(10).FontColor(_theme.PrimaryColorDarkHex);
-                            badge.Item().AlignCenter().Text($"{_model.AttendancePercentage:0.#}% asist.")
-                                .Bold().FontSize(8)
-                                .FontColor(_model.AttendancePercentage < 60 ? "#DC3545" : _theme.ForestGreenColorHex);
-                        });
-                });
-
-                col.Item().PaddingTop(6).LineHorizontal(1.5f).LineColor(_theme.PrimaryColorHex);
-            });
+                UniversityName = _model.UniversityName,
+                LogoPath = _model.LogoPath,
+                ReportTitle = "Reporte de asistencia por sesión",
+                Campus = _model.Campus,
+                BadgeText = $"SESIÓN #{_model.AttendanceId}\n" +
+                            $"{_model.SessionDate:dd/MM/yyyy}\n" +
+                            $"{_model.AttendancePercentage:0.#}% asistencia"
+            };
         }
 
-        private void ComposeSessionInfo(IContainer container)
+        private AttendanceCourseInfoModel BuildCourseInfoModel()
         {
             var formattedDate = _model.SessionDate.ToDateTime(TimeOnly.MinValue)
                 .ToString("dddd, dd 'de' MMMM 'de' yyyy", EsNiCulture);
@@ -107,66 +83,27 @@ namespace Asistencia.Documents.Attendance.Pdf
                 ? "Sin tema registrado"
                 : _model.Topic;
 
-            container.Element(_theme.InformationPanel).Column(col =>
+            var subject = string.IsNullOrWhiteSpace(_model.CourseCode)
+                ? _model.CourseName
+                : $"{_model.CourseCode} - {_model.CourseName}";
+
+            return new AttendanceCourseInfoModel
             {
-                col.Spacing(5);
-
-                col.Item().Row(row =>
+                Fields = new[]
                 {
-                    row.RelativeItem(3).Column(left =>
-                    {
-                        left.Spacing(2);
-                        left.Item().Text(t =>
-                        {
-                            t.Span("Asignatura: ").Bold().FontColor(_theme.PrimaryColorHex);
-                            t.Span(string.IsNullOrWhiteSpace(_model.CourseCode)
-                                ? _model.CourseName
-                                : $"{_model.CourseCode} - {_model.CourseName}");
-                        });
-                        if (!string.IsNullOrWhiteSpace(_model.CareerName))
-                        {
-                            left.Item().Text(t =>
-                            {
-                                t.Span("Carrera: ").Bold().FontColor(_theme.PrimaryColorHex);
-                                t.Span(_model.CareerName);
-                            });
-                        }
-                        left.Item().Text(t =>
-                        {
-                            t.Span("Docente: ").Bold().FontColor(_theme.PrimaryColorHex);
-                            t.Span(_model.ProfessorName);
-                        });
-                    });
-
-                    row.RelativeItem(2).Column(right =>
-                    {
-                        right.Spacing(2);
-                        right.Item().Text(t =>
-                        {
-                            t.Span("Fecha: ").Bold().FontColor(_theme.PrimaryColorHex);
-                            t.Span(EsNiCulture.TextInfo.ToTitleCase(formattedDate));
-                        });
-                        right.Item().Text(t =>
-                        {
-                            t.Span("Período / Turno: ").Bold().FontColor(_theme.PrimaryColorHex);
-                            t.Span($"{_model.Term} · {_model.Shift}");
-                        });
-                        right.Item().Text(t =>
-                        {
-                            t.Span("Duración / Aula: ").Bold().FontColor(_theme.PrimaryColorHex);
-                            t.Span($"{_model.TotalHours:0.##} hrs · {_model.ClassroomName}");
-                        });
-                    });
-                });
-
-                col.Item().LineHorizontal(0.75f).LineColor(_theme.BorderColorHex);
-
-                col.Item().Text(t =>
-                {
-                    t.Span("Tema impartido: ").Bold().FontColor(_theme.PrimaryColorHex);
-                    t.Span(topicText);
-                });
-            });
+                    new AttendanceInfoField("Asignatura", subject),
+                    new AttendanceInfoField("Carrera", _model.CareerName),
+                    new AttendanceInfoField("Docente", _model.ProfessorName),
+                    new AttendanceInfoField(
+                        "Fecha",
+                        EsNiCulture.TextInfo.ToTitleCase(formattedDate)),
+                    new AttendanceInfoField("Período / turno", $"{_model.Term} · {_model.Shift}"),
+                    new AttendanceInfoField(
+                        "Duración / aula",
+                        $"{_model.TotalHours:0.##} hrs · {_model.ClassroomName}"),
+                    new AttendanceInfoField("Tema impartido", topicText)
+                }
+            };
         }
 
         private void ComposeSummaryCards(IContainer container)
@@ -319,49 +256,5 @@ namespace Asistencia.Documents.Attendance.Pdf
             });
         }
 
-        private void ComposeSignature(IContainer container)
-        {
-            container.Row(row =>
-            {
-                row.RelativeItem();
-                row.ConstantItem(220).Column(col =>
-                {
-                    col.Item().Height(24);
-                    col.Item().LineHorizontal(1).LineColor(_theme.TextColorHex);
-                    col.Item().PaddingTop(3).AlignCenter().Text(_model.ProfessorName)
-                        .Bold().FontSize(8.5f).FontColor(_theme.PrimaryColorHex);
-                    col.Item().AlignCenter().Text("Docente · Firma y Sello")
-                        .FontSize(7.5f).FontColor(_theme.MutedColorHex);
-                });
-                row.RelativeItem();
-            });
-        }
-
-        private void ComposeFooter(IContainer container)
-        {
-            container.PaddingTop(6).Column(col =>
-            {
-                col.Item().LineHorizontal(0.75f).LineColor(_theme.BorderColorHex);
-                col.Item().PaddingTop(4).Row(row =>
-                {
-                    row.RelativeItem().Column(left =>
-                    {
-                        left.Item().Text("Leyenda: P = Presente · T = Tardanza · J = Justificado · A = Ausente")
-                            .FontSize(7.5f).FontColor(_theme.MutedColorHex);
-                        left.Item().Text($"Generado el {DateTime.Now:dd/MM/yyyy HH:mm}")
-                            .FontSize(7.5f).FontColor(_theme.MutedColorHex);
-                    });
-
-                    row.AutoItem().AlignRight().AlignMiddle().Text(x =>
-                    {
-                        x.DefaultTextStyle(s => s.FontSize(8).FontColor(_theme.MutedColorHex));
-                        x.Span("Página ");
-                        x.CurrentPageNumber();
-                        x.Span(" de ");
-                        x.TotalPages();
-                    });
-                });
-            });
-        }
     }
 }

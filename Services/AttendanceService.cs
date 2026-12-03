@@ -210,7 +210,8 @@ namespace Asistencia.Services
                 .OrderBy(s => s.FullName)
                 .ToList();
 
-            var document = new DailyAttendanceSheetDocument(courseInfo, students);
+            var logoPath = Path.Combine(_env.WebRootPath ?? string.Empty, "img", "logo.png");
+            var document = new DailyAttendanceSheetDocument(courseInfo, students, logoPath);
             return document.GeneratePdf();
         }
 

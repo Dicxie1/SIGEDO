@@ -42,7 +42,10 @@ namespace Asistencia.Documents.Themes
             return container
                 .Background(PrimaryColorHex)
                 .Border(1)
-                .BorderColor(BorderColorHex);
+                .BorderColor(BorderColorHex)
+                .PaddingHorizontal(5)
+                .PaddingVertical(5)
+                .AlignMiddle();
         }
 
         public IContainer TableBodyCell(IContainer container)
@@ -57,14 +60,18 @@ namespace Asistencia.Documents.Themes
                 .Border(1)
                 .BorderColor(BorderColorHex)
                 .PaddingHorizontal(3)
-                .PaddingVertical(2);
+                .PaddingVertical(2)
+                .MinHeight(18);
         }
         public IContainer ManualEntryCell(IContainer container)
         {
             return container
                 .Background("#FFFFFF")
                 .Border(1)
-                .BorderColor(BorderColorHex);
+                .BorderColor(BorderColorHex)
+                .PaddingHorizontal(3)
+                .PaddingVertical(2)
+                .MinHeight(18);
         }
         public IContainer InformationPanel(IContainer container)
         {

@@ -24,12 +24,14 @@ public class CourseController : Controller
     private readonly SyllabusService _syllabusService;
     private readonly ChatAiService _chatAiService;
     private readonly EnrollmentService _enrollmentService;
+    private readonly IWebHostEnvironment _environment;
     public CourseController(ApplicationDbContext context, 
         AttendanceService attendanceService, 
         ReportTermService progressService, 
         SyllabusService syllabusService,
         ChatAiService chatAiService,
-        EnrollmentService enrollmentService
+        EnrollmentService enrollmentService,
+        IWebHostEnvironment environment
         )
     {
         _context = context;
@@ -38,6 +40,7 @@ public class CourseController : Controller
         _syllabusService = syllabusService;
         _chatAiService = chatAiService;
         _enrollmentService = enrollmentService;
+        _environment = environment;
     }
     public IActionResult Index()
     {
@@ -343,7 +346,8 @@ public class CourseController : Controller
                 Note = ""
             }).ToListAsync();
 
-        var document = new DailyAttendanceSheetDocument(header, body);
+        var logoPath = Path.Combine(_environment.WebRootPath ?? string.Empty, "img", "logo.png");
+        var document = new DailyAttendanceSheetDocument(header, body, logoPath);
         byte[] file = document.GeneratePdf();
         return File(file, "application/pdf");
     }
